@@ -7,7 +7,7 @@ const SITE_META = {
   name: '格物计划',
   english: 'GEWU PROJECT',
   tagline: '物化生 · 高考理科学习台',
-  description: '为选择「物化生」的高中生准备的学习台：21 个核心模块、知识卡、原创练习、公式速查和复习路线，把物理、化学、生物整理成今天就能用的复习路径。',
+  description: '为选择「物化生」的高中生准备的学习台：21 个核心模块、知识卡、原创练习、公式速查和复习计划，把物理、化学、生物整理成今天就能用的复习路径。',
   sourceCount: 30,
   sourcePages: 2402,
   subjectCount: 6,
@@ -20,7 +20,7 @@ const SITE_META = {
     focusPages: 2402,
     duplicateFiles: 1,
   },
-  version: '1.0.0',
+  version: '1.0.1',
   updated: '2026-12-27',
   repo: 'gewu-wuhuasheng',
   repoOwner: 'zongsi-student07',
@@ -77,6 +77,17 @@ const SUBJECTS = {
 
 const SUBJECT_ORDER = ['physics', 'chemistry', 'biology'];
 const SUBJECT_KEYS = SUBJECT_ORDER;
+
+/* 全站唯一的主导航清单：桌面导航、移动端导航条、页脚共用同一 set。 */
+const NAV_ITEMS = [
+  { key: 'home', href: '#/', label: '首页' },
+  { key: 'knowledge', href: '#/knowledge', label: '知识库' },
+  { key: 'practice', href: '#/practice', label: '刷题' },
+  { key: 'cards', href: '#/cards', label: '回忆卡' },
+  { key: 'formulas', href: '#/formulas', label: '公式速查' },
+  { key: 'plan', href: '#/plan', label: '复习计划' },
+  { key: 'extras', href: '#/extras', label: '补给站' },
+];
 
 /* 今日路线的三种学习动作 */
 const ROUTE_TYPES = {

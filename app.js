@@ -10,7 +10,6 @@
   const searchLayer = document.getElementById('searchLayer');
   const searchInput = document.querySelector('[data-search-input]');
   const searchResults = document.getElementById('searchResults');
-  const mobileMenu = document.getElementById('mobileMenu');
   const toastEl = document.getElementById('toast');
   const scrollBar = document.getElementById('scrollProgress');
 
@@ -32,7 +31,6 @@
     quiz: null,
     cards: null,
     searchQuery: '',
-    mobileMenuOpen: false,
     searchOpen: false,
   };
 
@@ -222,6 +220,21 @@
 
   /* ───────────────────────────── 路由 ───────────────────────────── */
 
+  function renderSiteNavigation() {
+    const mainNav = document.getElementById('mainNav');
+    const footerNav = document.getElementById('footerNav');
+    if (mainNav) {
+      mainNav.innerHTML = NAV_ITEMS
+        .map((item) => `<a class="nav-link" href="${item.href}" data-nav="${item.key}">${item.label}</a>`)
+        .join('');
+    }
+    if (footerNav) {
+      footerNav.innerHTML = NAV_ITEMS
+        .map((item) => `<a href="${item.href}">${item.label}</a>`)
+        .join('');
+    }
+  }
+
   function parseHash() {
     const raw = window.location.hash.replace(/^#\/?/, '');
     const [rawPath, rawQuery = ''] = raw.split('?');
@@ -245,7 +258,7 @@
       practice: `刷题｜${SITE_META.name}`,
       cards: `回忆卡｜${SITE_META.name}`,
       formulas: `公式速查｜${SITE_META.name}`,
-      plan: `复习路线｜${SITE_META.name}`,
+      plan: `复习计划｜${SITE_META.name}`,
       extras: `补给站｜${SITE_META.name}`,
     }[path] || SITE_META.name;
   }
@@ -280,7 +293,6 @@
 
     if (pathChanged) {
       window.scrollTo({ top: 0, behavior: 'auto' });
-      closeMobileMenu();
       closeSearch();
     }
     state.lastPath = nextPath;
@@ -297,6 +309,7 @@
     updateHeaderState();
     updateScrollProgress();
     syncSearchShortcuts();
+    if (animate) centerActiveNav();
   }
 
   function initReveal() {
@@ -332,6 +345,16 @@
     });
   }
 
+  function centerActiveNav() {
+    const nav = document.getElementById('mainNav');
+    if (!nav) return;
+    const active = nav.querySelector('.nav-link.is-active');
+    if (!active) return;
+    if (!window.matchMedia || !window.matchMedia('(max-width: 1040px)').matches) return;
+    const left = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+    nav.scrollTo({ left: Math.max(0, left), behavior: 'auto' });
+  }
+
   function updateScrollProgress() {
     if (!scrollBar) return;
     const height = document.documentElement.scrollHeight - window.innerHeight;
@@ -339,19 +362,8 @@
     scrollBar.style.transform = `scaleX(${progress})`;
   }
 
-  function closeMobileMenu() {
-    if (!mobileMenu) return;
-    state.mobileMenuOpen = false;
-    mobileMenu.classList.remove('is-open');
-    mobileMenu.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('menu-open');
-    const button = document.querySelector('[data-action="toggle-menu"]');
-    if (button) button.setAttribute('aria-expanded', 'false');
-  }
-
   function openSearch() {
     if (!searchLayer) return;
-    closeMobileMenu();
     state.searchOpen = true;
     searchLayer.hidden = false;
     searchLayer.setAttribute('aria-hidden', 'false');
@@ -416,7 +428,7 @@
             <h1 class="hero-title reveal">把物化生，<br><span class="hero-highlight">学成你的底气。</span></h1>
             <p class="hero-lead reveal">21 个核心模块，把三科知识重新编排成可理解、可练习、可复习的路线。每天一点，持续向前。</p>
             <div class="hero-actions reveal">
-              <button class="btn btn-primary" type="button" data-action="scroll-to" data-target="today">开始今日复习 ${icon('arrowRight')}</button>
+              <button class="btn btn-primary" type="button" data-action="scroll-to" data-target="today">开始今日路线 ${icon('arrowRight')}</button>
               <a class="btn btn-ghost" href="#/knowledge">进入知识库 ${icon('arrowUpRight')}</a>
             </div>
             <div class="hero-stats reveal">
@@ -470,7 +482,7 @@
                   <p class="board-date">${formatDate(now)}</p>
                   <p class="board-progress-label">今日进度 · ${doneToday} / ${tasks.length}</p>
                 </div>
-                <a class="text-link" href="#/plan">查看完整路线 ${icon('arrowRight')}</a>
+                <a class="text-link" href="#/plan">查看复习计划 ${icon('arrowRight')}</a>
               </div>
               <div class="board-progress"><i style="width:${(doneToday / tasks.length) * 100}%"></i></div>
               <div class="today-tasks">
@@ -1429,14 +1441,14 @@
             </div>
             <p class="page-lead">物化生常用公式与核心关系。每一个都配了一句适用条件，别只记样子，忘了边界就会用错。</p>
           </div>
-        </div>
-      </section>
-      <section class="formulas-shell container">
-        <div class="formula-toolbar">
           <div class="subject-chips" aria-label="按学科筛选">
             <a class="chip ${state.formulaSubject === 'all' ? 'is-active' : ''}" href="${routeHref('formulas', { subject: 'all' })}" aria-current="${state.formulaSubject === 'all' ? 'page' : 'false'}">全部</a>
             ${SUBJECT_KEYS.map((key) => `<a class="chip ${state.formulaSubject === key ? 'is-active' : ''} subject-${key}" href="${routeHref('formulas', { subject: key })}" aria-current="${state.formulaSubject === key ? 'page' : 'false'}">${SUBJECTS[key].name}</a>`).join('')}
           </div>
+        </div>
+      </section>
+      <section class="formulas-shell container">
+        <div class="formula-toolbar">
           <div class="formula-tools">
             <label class="search-field formula-search">
               <span class="search-field-icon">${icon('search')}</span>
@@ -1511,7 +1523,7 @@
     return expression.replace(/\^([A-Za-z0-9])/g, '<sup>$1</sup>');
   }
 
-  /* ───────────────────────────── 复习路线 ───────────────────────────── */
+  /* ───────────────────────────── 复习计划 ───────────────────────────── */
 
   function currentPhaseIndex() {
     const month = new Date().getMonth() + 1;
@@ -1554,7 +1566,7 @@
     return `
       <section class="page-head plan-head">
         <div class="container">
-          <nav class="breadcrumbs" aria-label="面包屑"><a href="#/">首页</a><span>/</span><span>复习路线</span></nav>
+          <nav class="breadcrumbs" aria-label="面包屑"><a href="#/">首页</a><span>/</span><span>复习计划</span></nav>
           <div class="page-head-row">
             <div>
               <p class="kicker">THE LONG GAME</p>
@@ -1649,8 +1661,8 @@
             </div>
             <p class="page-lead">物化生是主线，语数外是底盘。这里放一些公式、篇目和句型，适合在早读、课间和睡前快速翻一眼。</p>
           </div>
-          <div class="extra-tabs" aria-label="补给站分类">
-            ${tabs.map((item) => `<a class="extra-tab ${safeTab === item.key ? 'is-active' : ''}" href="${routeHref('extras', { tab: item.key })}" aria-current="${safeTab === item.key ? 'page' : 'false'}"><span>${item.label}</span><small>${item.count}</small></a>`).join('')}
+          <div class="subject-chips" aria-label="补给站分类">
+            ${tabs.map((item) => `<a class="chip ${safeTab === item.key ? 'is-active' : ''}" href="${routeHref('extras', { tab: item.key })}" aria-current="${safeTab === item.key ? 'page' : 'false'}">${item.label}<small>${item.count}</small></a>`).join('')}
           </div>
         </div>
       </section>
@@ -1934,15 +1946,6 @@
       case 'close-search':
         closeSearch();
         break;
-      case 'toggle-menu':
-        state.mobileMenuOpen = !state.mobileMenuOpen;
-        if (mobileMenu) {
-          mobileMenu.classList.toggle('is-open', state.mobileMenuOpen);
-          mobileMenu.setAttribute('aria-hidden', String(!state.mobileMenuOpen));
-        }
-        document.body.classList.toggle('menu-open', state.mobileMenuOpen);
-        button.setAttribute('aria-expanded', String(state.mobileMenuOpen));
-        break;
       case 'scroll-to': {
         const target = document.getElementById(button.dataset.target);
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2008,7 +2011,6 @@
     }
     const link = event.target.closest('a[href^="#/"]');
     if (link) {
-      closeMobileMenu();
       closeSearch();
     }
   });
@@ -2044,16 +2046,10 @@
         closeSearch();
         return;
       }
-      if (state.mobileMenuOpen) {
-        closeMobileMenu();
-        return;
-      }
       if (state.lastPath === 'cards' && state.cards && state.cards.flipped) {
         cardAgain();
         return;
       }
-      closeSearch();
-      closeMobileMenu();
       return;
     }
     if (event.key === '/' && !isTyping && !state.searchOpen) {
@@ -2085,7 +2081,10 @@
     updateScrollProgress();
   }, { passive: true });
 
-  window.addEventListener('resize', updateScrollProgress);
+  window.addEventListener('resize', () => {
+    updateScrollProgress();
+    centerActiveNav();
+  });
 
   let initialized = false;
   function init() {
@@ -2097,6 +2096,7 @@
     }
     const year = document.getElementById('currentYear');
     if (year) year.textContent = String(new Date().getFullYear());
+    renderSiteNavigation();
     updateSearchResults();
     render();
   }
