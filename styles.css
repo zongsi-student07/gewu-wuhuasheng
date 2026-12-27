@@ -402,7 +402,7 @@ svg {
   justify-content: space-between;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line);
-  font-family: var(--title-serif, var(--display));
+  font-family: var(--display);
   font-size: 26px;
 }
 
@@ -620,6 +620,17 @@ body.search-open {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.85;
+}
+
+.section-desc,
+.page-lead,
+.hero-lead,
+.extra-intro p:not(.kicker),
+.extra-card p,
+.concept-desc,
+.trap-item p,
+.example-step p {
+  text-wrap: pretty;
 }
 
 .reveal {
@@ -910,6 +921,7 @@ body.search-open {
   top: 15%;
   left: 18%;
   font-family: var(--mono);
+  font-size: 11px;
   font-size: clamp(8px, 2.2cqw, 12px);
   letter-spacing: 0.12em;
   opacity: 0.76;
@@ -919,6 +931,7 @@ body.search-open {
   position: relative;
   z-index: 1;
   font-family: var(--display);
+  font-size: clamp(5rem, 18vw, 9rem);
   font-size: 27cqw;
   font-weight: 900;
   line-height: 1;
@@ -930,6 +943,7 @@ body.search-open {
   position: absolute;
   bottom: 16%;
   font-family: var(--mono);
+  font-size: 10px;
   font-size: clamp(7px, 1.9cqw, 10px);
   letter-spacing: 0.15em;
   opacity: 0.78;
@@ -956,6 +970,7 @@ body.search-open {
 
 .venn-core span {
   font-family: var(--display);
+  font-size: clamp(20px, 3.2vw, 41px);
   font-size: 7.6cqw;
   font-weight: 900;
   line-height: 1.05;
@@ -965,6 +980,7 @@ body.search-open {
 .venn-core small {
   margin-top: 5px;
   font-family: var(--mono);
+  font-size: 8px;
   font-size: 1.5cqw;
   letter-spacing: 0.1em;
   color: var(--lime);
@@ -979,6 +995,7 @@ body.search-open {
   background: var(--card);
   box-shadow: 0 10px 24px rgba(28, 27, 20, 0.08);
   font-family: var(--mono);
+  font-size: 11px;
   font-size: clamp(9px, 2cqw, 11px);
   color: var(--ink-soft);
   transform: rotate(-4deg);

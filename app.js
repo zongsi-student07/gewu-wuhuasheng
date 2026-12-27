@@ -356,6 +356,8 @@
     searchLayer.hidden = false;
     searchLayer.setAttribute('aria-hidden', 'false');
     document.body.classList.add('search-open');
+    const searchButton = document.querySelector('[data-action="open-search"]');
+    if (searchButton) searchButton.setAttribute('aria-expanded', 'true');
     if (searchInput) {
       searchInput.value = state.searchQuery;
       window.requestAnimationFrame(() => {
@@ -372,6 +374,8 @@
     searchLayer.hidden = true;
     searchLayer.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('search-open');
+    const searchButton = document.querySelector('[data-action="open-search"]');
+    if (searchButton) searchButton.setAttribute('aria-expanded', 'false');
   }
 
   /* ───────────────────────────── 提示 ───────────────────────────── */
@@ -420,7 +424,7 @@
               <div class="hero-stat"><strong>${QUESTIONS.length}</strong><span>原创练习</span></div>
               <div class="hero-stat"><strong>${FLASHCARDS.length}</strong><span>回忆卡片</span></div>
             </div>
-            <p class="hero-source reveal">基于 ${SITE_META.subjectCount} 科 · ${SITE_META.sourceCount} 份资料 · ${formatNumber(SITE_META.sourcePages)} 页重新编排</p>
+            <p class="hero-source reveal">基于九科资料库 · 聚焦 ${SITE_META.subjectCount} 科 · ${SITE_META.sourceCount} 份资料 · ${formatNumber(SITE_META.sourcePages)} 页重新编排</p>
           </div>
           <div class="hero-art reveal" aria-label="格物计划学习台视觉">
             <div class="venn-stage" aria-hidden="true">
@@ -785,13 +789,13 @@
 
           <div class="chapter-tabs" role="tablist" aria-label="模块内容">
             ${tabs.map((tab) => `
-              <button class="tab-btn ${state.knowledgeTab === tab.key ? 'is-active' : ''}" type="button" role="tab" aria-selected="${state.knowledgeTab === tab.key}" data-action="set-knowledge-tab" data-tab="${tab.key}">
+              <button class="tab-btn ${state.knowledgeTab === tab.key ? 'is-active' : ''}" type="button" role="tab" id="chapterTab-${tab.key}" aria-controls="chapterPanel" aria-selected="${state.knowledgeTab === tab.key}" data-action="set-knowledge-tab" data-tab="${tab.key}">
                 ${tab.label}<span>${tab.count}</span>
               </button>
             `).join('')}
           </div>
 
-          <div class="chapter-panel">
+          <div class="chapter-panel" id="chapterPanel" role="tabpanel" aria-labelledby="chapterTab-${state.knowledgeTab}">
             ${renderKnowledgePanel(chapter, state.knowledgeTab)}
           </div>
 
@@ -1104,7 +1108,7 @@
           <span class="quiz-counter">${pad(quiz.index + 1)} / ${pad(total)}</span>
         </div>
         <div class="quiz-progress"><i style="width:${((quiz.index + (quiz.submitted ? 1 : 0)) / total) * 100}%"></i></div>
-        <article class="quiz-card subject-${question.subject}">
+        <article class="quiz-card subject-${question.subject}" data-question-id="${question.id}">
           <div class="quiz-meta">
             <span class="quiz-subject"><i></i>${subject.name} · ${question.tag}</span>
             <span class="quiz-level">${question.level}</span>
@@ -1733,7 +1737,7 @@
         <div><strong>${usedCount}</strong><span>份已用于整理</span></div>
       </div>
       <div class="resource-note">
-        <p>资料底座来自用户提供的《高中九科知识点》文件夹。当前页面只呈现重新编排后的知识卡、练习和公式，不直接分发原始 PDF。书中的 30 份文件里，《生物同步知识手册（高一）》有一份重复副本，因此实际为 29 份独立资料。</p>
+        <p>资料底座来自用户提供的《高中九科知识点》文件夹。完整资料库共有 9 个学科、36 份 PDF（2,480 页），其中还包含历史、地理、政治 3 科共 6 份资料；本站聚焦物化生组合所需的 6 科，整理其中 30 份、2,402 页。原始 PDF 不直接分发。当前页面只呈现重新编排后的知识卡、练习和公式；30 份聚焦文件里，《生物同步知识手册（高一）》有一份重复副本，因此实际为 29 份独立资料。</p>
       </div>
       <div class="resource-groups">
         ${subjectOrder.map((subjectKey) => {
@@ -2036,6 +2040,18 @@
       return;
     }
     if (event.key === 'Escape') {
+      if (state.searchOpen) {
+        closeSearch();
+        return;
+      }
+      if (state.mobileMenuOpen) {
+        closeMobileMenu();
+        return;
+      }
+      if (state.lastPath === 'cards' && state.cards && state.cards.flipped) {
+        cardAgain();
+        return;
+      }
       closeSearch();
       closeMobileMenu();
       return;

@@ -13,10 +13,14 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="格物计划">
   <meta property="og:title" content="格物计划｜把物化生，学成你的底气。">
   <meta property="og:description" content="21 个核心模块、30 道原创练习、42 张回忆卡。为选择物化生的高中生准备的理科学习台。">
   <meta property="og:url" content="https://zongsi-student07.github.io/gewu-wuhuasheng/">
   <meta property="og:image" content="https://zongsi-student07.github.io/gewu-wuhuasheng/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="格物计划：把物化生，学成你的底气。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="格物计划｜把物化生，学成你的底气。">
   <meta name="twitter:description" content="21 个核心模块、30 道原创练习、42 张回忆卡。为选择物化生的高中生准备的理科学习台。">
@@ -65,7 +69,7 @@
       </nav>
 
       <div class="header-actions">
-        <button class="header-icon-btn" type="button" data-action="open-search" aria-label="全站搜索">
+        <button class="header-icon-btn" type="button" data-action="open-search" aria-label="全站搜索" aria-haspopup="dialog" aria-controls="searchLayer" aria-expanded="false">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
           <span class="search-btn-label">搜索</span>
           <kbd>Ctrl K</kbd>
@@ -139,13 +143,13 @@
         </div>
         <div class="footer-col footer-about">
           <h3>关于内容</h3>
-          <p>内容基于用户提供的《高中九科知识点》资料重新编排，仅作学习参考，非官方发布。题目为原创演练题，不是高考真题。</p>
+          <p>内容基于用户提供的《高中九科知识点》资料重新编排，聚焦物化生组合所需的 6 科，仅作学习参考，非官方发布。题目为原创演练题，不是高考真题。</p>
           <p>请以当年考试说明、本校教材和老师要求为准。</p>
         </div>
       </div>
       <div class="footer-bottom">
         <span>© <span id="currentYear">2026</span> 格物计划 · GEWU PROJECT</span>
-        <span>30 份资料 / 2,402 页 / 6 个学科</span>
+        <span>九科资料库 · 聚焦 6 科 · 30 份 / 2,402 页</span>
         <span>学习记录仅保存在本机浏览器</span>
       </div>
     </div>
@@ -164,7 +168,7 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <div class="search-results" id="searchResults"></div>
+      <div class="search-results" id="searchResults" aria-live="polite"></div>
       <div class="search-foot">
         <span><kbd>Enter</kbd> 打开第一条结果</span>
         <span><kbd>Esc</kbd> 关闭</span>

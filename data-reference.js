@@ -63,7 +63,7 @@ const EXTRA_META = {
   },
   resources: {
     key: 'resources', name: '资料底座', en: 'SOURCES', color: '#4b4b45', soft: '#efede6',
-    headline: '30 份资料，2,402 页，最后被整理成 21 个模块。',
+    headline: '30 份资料，2,402 页，<br>最后被整理成 21 个模块。',
     blurb: '原始 PDF 保存在本地资料库，本站只呈现重新编排后的知识卡与练习。',
   },
 };
