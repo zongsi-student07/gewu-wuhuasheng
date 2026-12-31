@@ -1439,6 +1439,8 @@
       index: 0,
       selected: null,
       submitted: false,
+      awaitingSelfCheck: false,
+      selfCheckResult: null,
       correct: 0,
       completed: false,
       answers: [],
@@ -1466,6 +1468,9 @@
   }
 
   function correctAnswerText(question) {
+    if (questionType(question) === 'subjective') {
+      return question.reference || '';
+    }
     if (questionType(question) === 'grammar') {
       return (question.blanks || []).map((blank) => `${blank.n} ${blank.answers[0]}`).join('；');
     }
@@ -1481,6 +1486,7 @@
 
   function selectedAnswerText(question, selected) {
     if (!hasAnswerSelection(question, selected)) return '—';
+    if (questionType(question) === 'subjective') return String(selected);
     if (questionType(question) === 'grammar') {
       const values = Array.isArray(selected) ? selected : [];
       return (question.blanks || []).map((blank, index) => `${blank.n} ${values[index] || '—'}`).join('；');
@@ -1493,6 +1499,7 @@
   }
 
   function hasAnswerSelection(question, selected) {
+    if (questionType(question) === 'subjective') return String(selected === null || selected === undefined ? '' : selected).trim().length > 0;
     if (questionType(question) === 'grammar') {
       return Array.isArray(selected) && (question.blanks || []).every((blank, index) => String(selected[index] === null || selected[index] === undefined ? '' : selected[index]).trim().length > 0);
     }
@@ -1619,6 +1626,7 @@
                   <article class="wrong-question">
                     <p class="wrong-question-stem">${question.stem}</p>
                     ${question.material ? `<details class="wrong-material"><summary>查看材料</summary><p>${escapeHtml(question.material)}</p></details>` : ''}
+                    ${question.reference ? `<details class="wrong-reference"><summary>查看参考答案</summary><p>${escapeHtml(question.reference)}</p></details>` : ''}
                     <div class="wrong-question-meta">
                       <span>${getQuestionKindLabel(question)}</span>
                       <span>${escapeHtml(question.source || '')}</span>
@@ -1660,9 +1668,12 @@
     const selectedList = Array.isArray(selected) ? selected : [];
     const selectedIndices = Array.isArray(selected) ? selected : [];
     const kind = getQuestionKindLabel(question);
-    const hint = type === 'grammar'
-      ? '填完全部空格后再提交'
-      : (type === 'fill' ? '写出答案后再提交' : (type === 'multiple' ? '选出所有正确选项' : '选出你认为正确的选项'));
+    const hint = type === 'subjective'
+      ? '先写下自己的答案，提交后对照参考答案自评'
+      : (type === 'grammar'
+        ? '填完全部空格后再提交'
+        : (type === 'fill' ? '写出答案后再提交' : (type === 'multiple' ? '选出所有正确选项' : '选出你认为正确的选项')));
+    const awaitingSelfCheck = type === 'subjective' && quiz.submitted && quiz.awaitingSelfCheck;
 
     return `
       <section class="quiz-shell container">
@@ -1682,7 +1693,12 @@
           ${question.kind === 'exam' && question.source ? `<p class="quiz-source">${icon('shield')} ${escapeHtml(question.source)}</p>` : ''}
           <h1 class="quiz-stem">${question.stem}</h1>
           ${question.material ? `<div class="quiz-material" tabindex="0" aria-label="阅读材料">${escapeHtml(question.material)}</div>` : ''}
-          ${type === 'grammar' ? `
+          ${type === 'subjective' ? `
+            <label class="subjective-answer" for="quizSubjectiveInput">
+              <span>你的答案</span>
+              <textarea id="quizSubjectiveInput" data-quiz-subjective placeholder="在这里写下你的答案，尽量分点作答…" ${quiz.submitted ? 'disabled' : ''}>${escapeHtml(typeof selected === 'string' ? selected : '')}</textarea>
+            </label>
+          ` : type === 'grammar' ? `
             <div class="grammar-grid" role="group" aria-label="语法填空">
               ${(question.blanks || []).map((blank, index) => `
                 <label class="grammar-field" for="quizGrammar${index}">
@@ -1722,8 +1738,10 @@
           <div class="quiz-actions">
             ${!quiz.submitted
               ? `<button class="btn btn-primary btn-submit" type="button" data-action="quiz-submit" ${canSubmit ? '' : 'disabled'}>提交答案 ${icon('arrowRight')}</button>`
-              : `<button class="btn btn-primary btn-submit" type="button" data-action="quiz-next">${isLast ? '查看结果' : '下一题'} ${icon('arrowRight')}</button>`}
-            <span class="quiz-hint">${!quiz.submitted ? hint : '看懂解析，再继续'}</span>
+              : awaitingSelfCheck
+                ? `<span class="quiz-wait">对照参考答案，完成自评后继续</span>`
+                : `<button class="btn btn-primary btn-submit" type="button" data-action="quiz-next">${isLast ? '查看结果' : '下一题'} ${icon('arrowRight')}</button>`}
+            <span class="quiz-hint">${!quiz.submitted ? hint : (awaitingSelfCheck ? '对照参考答案，选择自评结果' : '看懂解析，再继续')}</span>
           </div>
         </article>
       </section>
@@ -1731,6 +1749,29 @@
   }
 
   function renderQuizFeedback(question, selected) {
+    if (questionType(question) === 'subjective') {
+      const awaiting = state.quiz && state.quiz.awaitingSelfCheck;
+      const checked = state.quiz ? state.quiz.selfCheckResult : null;
+      return `
+        <div class="quiz-feedback is-subjective ${checked === true ? 'is-correct' : (checked === false ? 'is-wrong' : '')}">
+          <div class="feedback-title">${icon('book')} 参考答案</div>
+          <p class="feedback-answer">你的答案：${escapeHtml(selectedAnswerText(question, selected))}</p>
+          <div class="subjective-reference">${escapeHtml(question.reference || '')}</div>
+          <p class="feedback-explain">${question.explain || ''}</p>
+          ${awaiting ? `
+            <div class="self-check-box">
+              <p class="self-check-title">对照参考答案，你答到了多少要点？</p>
+              <div class="self-check-actions">
+                <button class="btn btn-primary btn-small" type="button" data-action="quiz-self-check" data-result="1">${icon('check')} 基本答到要点</button>
+                <button class="btn btn-ghost btn-small" type="button" data-action="quiz-self-check" data-result="0">${icon('rotate')} 需要再看</button>
+              </div>
+            </div>
+          ` : ''}
+          ${!awaiting && checked === true ? `<p class="self-check-result is-correct">自评：已掌握，本题按答对记录。</p>` : ''}
+          ${!awaiting && checked === false ? `<p class="self-check-result is-wrong">自评：还没答全，已收入错题本。</p>` : ''}
+        </div>
+      `;
+    }
     const correct = isSelectionCorrect(question, selected);
     const selectedText = selectedAnswerText(question, selected);
     const correctText = correctAnswerText(question);
@@ -1764,7 +1805,7 @@
           <div class="result-copy">
             <p class="kicker">SESSION COMPLETE</p>
             <h1 class="result-title">${percent >= 80 ? '这一组，稳。' : (percent >= 60 ? '方向没问题，再收一收。' : '把错的地方，变成下一次的分数。')}</h1>
-            <p class="result-desc">本组共 ${total} 题，答对 ${quiz.correct} 题${wrongAnswers.length ? `，还有 ${wrongAnswers.length} 题需要回看。` : '，全部答对。'}</p>
+            <p class="result-desc">本组共 ${total} 题，答对 ${quiz.correct} 题${wrongAnswers.length ? `，还有 ${wrongAnswers.length} 题需要回看。` : '，全部答对。'}${quiz.questions.some((q) => q.type === 'subjective') ? ' 主观题按自评结果计入。' : ''}</p>
             <div class="result-stats">
               <div><span>答对</span><strong>${quiz.correct}</strong></div>
               <div><span>答错</span><strong>${wrongAnswers.length}</strong></div>
@@ -1817,7 +1858,14 @@
     if (!state.quiz || state.quiz.submitted) return;
     const question = state.quiz.questions[state.quiz.index];
     if (!hasAnswerSelection(question, state.quiz.selected)) {
-      toast(questionType(question) === 'multiple' ? '先选出所有正确选项，再提交' : (questionType(question) === 'fill' ? '先写出答案，再提交' : '先选一个答案，再提交'));
+      toast(questionType(question) === 'subjective' ? '先写下你的答案，再提交' : (questionType(question) === 'multiple' ? '先选出所有正确选项，再提交' : (questionType(question) === 'fill' ? '先写出答案，再提交' : '先选一个答案，再提交')));
+      return;
+    }
+    if (questionType(question) === 'subjective') {
+      state.quiz.submitted = true;
+      state.quiz.awaitingSelfCheck = true;
+      state.quiz.selfCheckResult = null;
+      render();
       return;
     }
     const selected = state.quiz.selected;
@@ -1836,12 +1884,34 @@
     render();
   }
 
+  function selfCheckSubjective(result) {
+    if (!state.quiz || !state.quiz.awaitingSelfCheck) return;
+    const question = state.quiz.questions[state.quiz.index];
+    if (!hasAnswerSelection(question, state.quiz.selected)) return;
+    const correct = Boolean(result);
+    state.quiz.awaitingSelfCheck = false;
+    state.quiz.selfCheckResult = correct;
+    if (correct) {
+      state.quiz.correct += 1;
+      removeWrong(question.id);
+    } else {
+      addWrong(question.id);
+    }
+    state.quiz.answers.push({ questionId: question.id, selected: state.quiz.selected, correct });
+    state.storage.quiz.answered += 1;
+    if (correct) state.storage.quiz.correct += 1;
+    saveStorage();
+    render();
+  }
+
   function nextQuizQuestion() {
-    if (!state.quiz || !state.quiz.submitted) return;
+    if (!state.quiz || !state.quiz.submitted || state.quiz.awaitingSelfCheck) return;
     if (state.quiz.index < state.quiz.questions.length - 1) {
       state.quiz.index += 1;
       state.quiz.selected = null;
       state.quiz.submitted = false;
+      state.quiz.awaitingSelfCheck = false;
+      state.quiz.selfCheckResult = null;
       render();
     } else {
       state.quiz.completed = true;
@@ -2609,6 +2679,9 @@
       case 'quiz-submit':
         submitQuizAnswer();
         break;
+      case 'quiz-self-check':
+        selfCheckSubjective(button.dataset.result === '1');
+        break;
       case 'quiz-next':
         nextQuizQuestion();
         break;
@@ -2679,6 +2752,12 @@
       filterFormulaList();
     }
     if (target.matches('[data-quiz-fill]') && state.quiz && !state.quiz.submitted) {
+      state.quiz.selected = target.value;
+      const submitButton = document.querySelector('[data-action="quiz-submit"]');
+      const question = state.quiz.questions[state.quiz.index];
+      if (submitButton) submitButton.disabled = !hasAnswerSelection(question, state.quiz.selected);
+    }
+    if (target.matches('[data-quiz-subjective]') && state.quiz && !state.quiz.submitted) {
       state.quiz.selected = target.value;
       const submitButton = document.querySelector('[data-action="quiz-submit"]');
       const question = state.quiz.questions[state.quiz.index];

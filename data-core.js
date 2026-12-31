@@ -20,7 +20,7 @@ const SITE_META = {
     focusPages: 2402,
     duplicateFiles: 1,
   },
-  version: '2.7.0',
+  version: '2.8.0',
   updated: '2026-12-31',
   repo: 'gewu-wuhuasheng',
   repoOwner: 'zongsi-student07',
