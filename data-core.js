@@ -1,6 +1,6 @@
 /* 格物计划 · 物化生高考学习台
  * 站点元信息与三科基础数据
- * 内容基于在线资料，仅作学习参考。
+ * 内容基于用户提供的《高中九科知识点》资料重新编排，仅作学习参考。
  */
 
 const SITE_META = {
@@ -20,7 +20,7 @@ const SITE_META = {
     focusPages: 2402,
     duplicateFiles: 1,
   },
-  version: '1.0.1',
+  version: '1.2.0',
   updated: '2026-12-27',
   repo: 'gewu-wuhuasheng',
   repoOwner: 'zongsi-student07',
