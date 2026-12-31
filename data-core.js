@@ -20,7 +20,7 @@ const SITE_META = {
     focusPages: 2402,
     duplicateFiles: 1,
   },
-  version: '2.1.0',
+  version: '2.2.0',
   updated: '2026-12-31',
   repo: 'gewu-wuhuasheng',
   repoOwner: 'zongsi-student07',
@@ -108,7 +108,7 @@ const SUBJECTS = {
     headline: '把条件翻译成关系',
     blurb: '函数、三角、数列、几何与概率，用同一套“条件—模型—运算”流程处理。',
     tags: ['函数', '几何与代数', '概率统计'],
-    modules: 6,
+    modules: 8,
   },
   chinese: {
     key: 'chinese',
@@ -138,7 +138,7 @@ const SUBJECTS = {
     headline: '先写对，再写好看',
     blurb: '语法、应用文与读后续写，把句子写正确，再把文章写出变化。',
     tags: ['语法', '写作', '读后续写'],
-    modules: 5,
+    modules: 7,
   },
 };
 

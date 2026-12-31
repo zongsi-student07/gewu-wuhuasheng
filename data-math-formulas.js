@@ -42,6 +42,10 @@ const MATH_FORMULAS = [
   { id: 'fm-m37', subject: 'math', group: '计数原理', name: '排列数', expr: 'Aₙᵐ=n!/(n−m)!', note: '排列有顺序；分类相加、分步相乘。' },
   { id: 'fm-m38', subject: 'math', group: '计数原理', name: '组合数', expr: 'Cₙᵐ=n!/[m!(n−m)!]=Cₙⁿ⁻ᵐ', note: '组合不考虑顺序；注意重复计数。' },
   { id: 'fm-m39', subject: 'math', group: '计数原理', name: '二项式定理', expr: '(a+b)ⁿ=Σ Cₙᵏ aⁿ⁻ᵏ bᵏ', note: '注意二项式系数与项的系数的区别。' },
+  { id: 'fm-m40', subject: 'math', group: '数列', name: '裂项相消', expr: '1/[n(n+1)]=1/n−1/(n+1)', note: '先看通项能否拆成两项之差；求和时保留首尾，系数不同先提系数。' },
+  { id: 'fm-m41', subject: 'math', group: '数列', name: '错位相减（等差×等比）', expr: 'Sₙ=a₁b₁+a₂b₂+…+aₙbₙ；qSₙ 错位后相减', note: '先写 Sₙ，再写 qSₙ，同次项对齐相减；最后单独检查末项和 q=1。' },
+  { id: 'fm-m42', subject: 'math', group: '复数', name: '复数除法', expr: '(a+bi)/(c+di)=[(ac+bd)+(bc−ad)i]/(c²+d²)', note: '分子分母同乘 c−di，把分母实数化；c²+d²>0。' },
+  { id: 'fm-m43', subject: 'math', group: '复数', name: '复数的几何意义', expr: 'z=a+bi ↔ Z(a,b)；|z−z₀| 表示 Z 到 Z₀ 的距离', note: '共轭复数关于实轴对称；模长是点到原点的距离。' },
 ];
 
 FORMULAS.push(...MATH_FORMULAS);

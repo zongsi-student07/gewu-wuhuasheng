@@ -40,6 +40,30 @@ const NEW_QUESTIONS = [
     options: ['1/5', '2/5', '3/5', '4/5'], answer: 2,
     explain: '总取法 C₅²=10，满足条件的取法 C₃¹C₂¹=6，概率为 6/10=3/5。',
   },
+  {
+    id: 'q-m7-1', subject: 'math', chapterId: 'm7', level: '基础', tag: '等差数列',
+    stem: '在等差数列 {aₙ} 中，a₃=7，a₈=17，则 aₙ=（　）。',
+    options: ['2n−1', '2n+1', '2n+3', '3n−2'], answer: 1,
+    explain: '公差 d=(17−7)/(8−3)=2；a₁=7−2×2=3，所以 aₙ=3+(n−1)×2=2n+1。',
+  },
+  {
+    id: 'q-m7-2', subject: 'math', chapterId: 'm7', level: '中档', tag: '前 n 项和',
+    stem: '已知数列 {aₙ} 的前 n 项和 Sₙ=n²+2n，则 aₙ=（　）。',
+    options: ['2n+1', '2n−1', '2n+3', 'n²+2n'], answer: 0,
+    explain: 'a₁=S₁=3；n≥2 时 aₙ=Sₙ−Sₙ₋₁=n²+2n−[(n−1)²+2(n−1)]=2n+1；n=1 时也满足。',
+  },
+  {
+    id: 'q-m8-1', subject: 'math', chapterId: 'm8', level: '基础', tag: '复数除法',
+    stem: '复数 (1+2i)/(2−i) 化简的结果是（　）。',
+    options: ['i', '−i', '1', '−1'], answer: 0,
+    explain: '分子分母同乘 2+i，得 [(1+2i)(2+i)]/5=(5i)/5=i。',
+  },
+  {
+    id: 'q-m8-2', subject: 'math', chapterId: 'm8', level: '基础', tag: '复数的模',
+    stem: '复数 z=3+4i 的模是（　）。',
+    options: ['5', '7', '25', '√7'], answer: 0,
+    explain: '|z|=√(3²+4²)=√25=5。',
+  },
 
   /* 语文 */
   {
@@ -122,6 +146,30 @@ const NEW_QUESTIONS = [
     options: ['使用尽可能多的生僻词', '与原文人物、冲突和首句保持连贯', '另起一个新故事', '两段各自结束不再关联'], answer: 1,
     explain: '续写必须承接原文的人物、冲突和首句线索，先连贯，再追求语言变化。',
   },
+  {
+    id: 'q-e6-1', subject: 'english', chapterId: 'e6', level: '基础', tag: '形容词',
+    stem: 'The ______ (care) driver was praised for stopping in time. 用括号内单词的正确形式填空。',
+    options: ['care', 'careful', 'carefully', 'carelessness'], answer: 1,
+    explain: 'driver 是名词，前面需要形容词修饰；care 的形容词是 careful。',
+  },
+  {
+    id: 'q-e6-2', subject: 'english', chapterId: 'e6', level: '基础', tag: '副词',
+    stem: 'She spoke ______ (polite) to the new student. 用括号内单词的正确形式填空。',
+    options: ['polite', 'politely', 'politeness', 'impolite'], answer: 1,
+    explain: 'spoke 是实义动词，需要用副词修饰；polite 的副词是 politely。',
+  },
+  {
+    id: 'q-e7-1', subject: 'english', chapterId: 'e7', level: '中档', tag: '伏笔回扣',
+    stem: '读后续写中，原文反复出现“a broken watch”，续写时最合理的处理是（　）。',
+    options: ['完全忽略，另写一个新物件', '只把它当作无关背景，不再提及', '在情节中回应它，让它成为人物情感或主题的回扣', '结尾突然出现，解释它的来历但前文没有任何铺垫'], answer: 2,
+    explain: '原文反复出现的物件通常是伏笔；续写应回应它，而不是另起炉灶或只在结尾硬加解释。',
+  },
+  {
+    id: 'q-e7-2', subject: 'english', chapterId: 'e7', level: '中档', tag: '描写',
+    stem: '下列续写句中，最能体现“show, don’t tell”的是（　）。',
+    options: ['He felt very nervous.', 'His hands shook as he reached for the door handle.', 'He was nervous and did not know what to do.', 'Nervousness filled his heart.'], answer: 1,
+    explain: '通过“手发抖、伸手去够门把”的动作表现紧张，属于 show；其余选项直接说明情绪，属于 tell。',
+  },
 ];
 
 const NEW_FLASHCARDS = [
@@ -142,6 +190,14 @@ const NEW_FLASHCARDS = [
   { id: 'f-e3-1', subject: 'english', chapterId: 'e3', front: '如何判断 It is ... that ... 是不是强调句？', back: '去掉 It is/was 和 that/who 后，剩下部分仍能组成完整句子。' },
   { id: 'f-e4-1', subject: 'english', chapterId: 'e4', front: '应用文写作的三段结构是什么？', back: '开头点明身份和目的；中间按要点展开；结尾感谢、期待或提出请求。' },
   { id: 'f-e5-1', subject: 'english', chapterId: 'e5', front: '读后续写如何避免脱离原文？', back: '抓住原文人物、冲突和两段首句，不凭空改设定；结尾回扣原文主题。' },
+  { id: 'f-m7-1', subject: 'math', chapterId: 'm7', front: '由 Sₙ 求 aₙ 时，为什么要单独检验 n=1？', back: 'aₙ=Sₙ−Sₙ₋₁ 只对 n≥2 成立；a₁ 必须用 S₁ 求，再检验通项在 n=1 是否成立。' },
+  { id: 'f-m7-2', subject: 'math', chapterId: 'm7', front: '等比数列求和为什么要讨论 q=1？', back: 'q=1 时 Sₙ=na₁；q≠1 时用 a₁(1−qⁿ)/(1−q)，直接套公式会分母为 0。' },
+  { id: 'f-m8-1', subject: 'math', chapterId: 'm8', front: '复数除法如何把分母实数化？', back: '分子分母同乘分母的共轭复数 c−di，得到 [(a+bi)(c−di)]/(c²+d²)。' },
+  { id: 'f-m8-2', subject: 'math', chapterId: 'm8', front: '|z|² 与 z² 有什么区别？', back: '|z|²=z·z̄=a²+b² 是实数；z²=(a²−b²)+2abi，通常是复数。' },
+  { id: 'f-e6-1', subject: 'english', chapterId: 'e6', front: '语法填空先判断什么？', back: '先划分句子主干，判断空格作什么成分，再确定词性；最后看时态、语态、单复数或比较级等形式。' },
+  { id: 'f-e6-2', subject: 'english', chapterId: 'e6', front: '系动词后用形容词还是副词？', back: '系动词（be, look, sound, feel, become, get 等）后通常用形容词作表语；修饰实义动词、形容词或副词时用副词。' },
+  { id: 'f-e7-1', subject: 'english', chapterId: 'e7', front: '读后续写如何做到不跑题？', back: '抓住原文人物、冲突、伏笔和两段首句，只解决原文留下的问题，不另起人物和背景。' },
+  { id: 'f-e7-2', subject: 'english', chapterId: 'e7', front: '读后续写中怎样做到 show, don’t tell？', back: '用动作、神态、语言和环境细节表现情绪，少用“他很紧张”“他很害怕”这类直接判断。' },
 ];
 
 QUESTIONS.push(...NEW_QUESTIONS);
