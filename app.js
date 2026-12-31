@@ -29,6 +29,7 @@
     knowledgeChapterContext: null,
     knowledgeFilter: 'all',
     knowledgeQuery: '',
+    reciteQuery: '',
     formulaQuery: '',
     formulaSubject: 'all',
     quiz: null,
@@ -406,6 +407,7 @@
     return {
       home: `${SITE_META.name}｜${SITE_META.tagline}`,
       knowledge: `知识库｜${SITE_META.name}`,
+      recite: `必背篇目｜${SITE_META.name}`,
       practice: `刷题｜${SITE_META.name}`,
       cards: `回忆卡｜${SITE_META.name}`,
       formulas: `公式速查｜${SITE_META.name}`,
@@ -416,7 +418,7 @@
 
   function render() {
     const route = parseHash();
-    const allowed = ['home', 'knowledge', 'practice', 'cards', 'formulas', 'plan', 'extras'];
+    const allowed = ['home', 'knowledge', 'recite', 'practice', 'cards', 'formulas', 'plan', 'extras'];
     const nextPath = allowed.includes(route.path) ? route.path : 'home';
     const pathChanged = state.lastPath !== nextPath;
 
@@ -424,6 +426,7 @@
       if (state.lastPath === 'practice') state.quiz = null;
       if (state.lastPath === 'cards') state.cards = null;
       if (state.lastPath === 'knowledge') state.knowledgeQuery = '';
+      if (state.lastPath === 'recite') state.reciteQuery = '';
       if (state.lastPath === 'formulas') state.formulaQuery = '';
     }
     state.animateReveal = pathChanged;
@@ -431,6 +434,7 @@
     const renderers = {
       home: renderHome,
       knowledge: () => renderKnowledge(route.params),
+      recite: () => renderRecite(route.params),
       practice: () => renderPractice(route.params),
       cards: () => renderCards(route.params),
       formulas: () => renderFormulas(route.params),
@@ -462,6 +466,13 @@
     updateScrollProgress();
     syncSearchShortcuts();
     if (animate) centerActiveNav();
+    if (state.reciteReaderScroll && document.body.dataset.route === 'recite') {
+      state.reciteReaderScroll = false;
+      if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
+        const reader = document.getElementById('reciteReader');
+        if (reader) reader.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
   }
 
   function initReveal() {
@@ -745,7 +756,7 @@
             </div>
             <div class="extras-visual" aria-hidden="true">
               <div class="mini-sheet sheet-math"><span>MATH</span><strong>公式速查</strong><small>函数 · 三角 · 数列</small></div>
-              <div class="mini-sheet sheet-chinese"><span>CHINESE</span><strong>必背篇目</strong><small>41 篇清单</small></div>
+              <div class="mini-sheet sheet-chinese"><span>CHINESE</span><strong>必背篇目</strong><small>72 篇阅读库</small></div>
               <div class="mini-sheet sheet-english"><span>ENGLISH</span><strong>写作句型</strong><small>15 个骨架</small></div>
             </div>
           </div>
@@ -1010,6 +1021,7 @@
               ${related.length
                 ? `<a class="related-practice" href="${routeHref('practice', { chapter: chapter.id, start: 1 })}">${icon('target')} 学完这一章，练这一章 · ${related.length} 道题</a>`
                 : `<a class="related-practice" href="${routeHref('practice', { subject: chapter.subject })}">${icon('target')} 按科练习</a>`}
+              ${chapter.id === 'z6' ? `<a class="related-practice" href="#/recite">${icon('book')} 打开 72 篇必背篇目</a>` : ''}
               <span class="source-note">内容提炼自：${chapter.source}</span>
             </div>
           </footer>
@@ -1132,6 +1144,222 @@
         <p>${chapter.memory}</p>
       </div>
     `;
+  }
+
+  /* ───────────────────────────── 必背篇目 ───────────────────────────── */
+
+  const RECITE_GROUPS = ['必修', '选择性必修', '选修', '诗词曲'];
+
+  function getStageReciteTexts() {
+    return GUSHIWEN_TEXTS.filter((text) => matchesSelectedStage(text));
+  }
+
+  function getReciteTexts(showAll = false) {
+    return showAll ? GUSHIWEN_TEXTS : getStageReciteTexts();
+  }
+
+  function getVisibleReciteTexts(group = 'all', query = '', showAll = false) {
+    const term = normalize(query);
+    return getReciteTexts(showAll).filter((text) => {
+      if (group !== 'all' && text.group !== group) return false;
+      if (!term) return true;
+      return normalize([
+        text.title,
+        text.author,
+        text.dynasty,
+        text.group,
+        text.volume,
+        text.source,
+      ].join(' ')).includes(term);
+    });
+  }
+
+  function getReciteGroupTotal(group, showAll = false) {
+    return getReciteTexts(showAll).filter((text) => group === 'all' || text.group === group).length;
+  }
+
+  function renderReciteChips(group, showAll = false) {
+    const chips = [{ key: 'all', label: '全部' }, ...RECITE_GROUPS.map((name) => ({ key: name, label: name }))];
+    return chips.map((chip) => {
+      const count = getReciteGroupTotal(chip.key, showAll);
+      if (chip.key !== 'all' && !count) return '';
+      const active = group === chip.key;
+      return `<a class="chip ${active ? 'is-active' : ''}" href="${routeHref('recite', { group: chip.key === 'all' ? undefined : chip.key, all: showAll ? 1 : undefined })}" aria-current="${active ? 'page' : 'false'}">${chip.label}<small>${count}</small></a>`;
+    }).join('');
+  }
+
+  function renderReciteItem(text, group, currentId, showAll = false) {
+    const active = text.id === currentId;
+    return `
+      <a class="gushi-item ${active ? 'is-active' : ''}" href="${routeHref('recite', { text: text.id, group: group === 'all' ? undefined : group, all: showAll ? 1 : undefined })}" aria-current="${active ? 'page' : 'false'}">
+        <span class="gushi-num">${pad(text.order)}</span>
+        <span class="gushi-copy">
+          <strong>${escapeHtml(text.title)}</strong>
+          <small>${escapeHtml(text.author)} · ${escapeHtml(text.genre)}</small>
+        </span>
+        <span class="gushi-mark ${text.examRequired ? 'is-required' : 'is-elective'}">${text.examRequired ? '必背' : '选修'}</span>
+      </a>
+    `;
+  }
+
+  function renderReciteList(group, query, currentId, showAll = false) {
+    const visible = getVisibleReciteTexts(group, query, showAll);
+    if (!visible.length) {
+      return '<div class="empty-small">没有找到匹配的篇目。换个关键词试试，或者切回“全部”。</div>';
+    }
+    const groups = group === 'all' ? RECITE_GROUPS : [group];
+    return groups.map((name) => {
+      const list = visible.filter((text) => text.group === name);
+      if (!list.length) return '';
+      return `
+        <div class="knowledge-group gushi-group">
+          <p class="knowledge-group-title">${name} · ${list.length}</p>
+          ${list.map((text) => renderReciteItem(text, group, currentId, showAll)).join('')}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderReciteReader(text, group, showAll = false) {
+    const siblings = getVisibleReciteTexts(group, '', showAll);
+    const index = siblings.findIndex((item) => item.id === text.id);
+    const prevText = index > 0 ? siblings[index - 1] : null;
+    const nextText = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null;
+    const groupParam = group === 'all' ? undefined : group;
+    const allParam = showAll ? 1 : undefined;
+    const notesTotal = text.pairs.reduce((sum, pair) => sum + pair.n.length, 0);
+
+    return `
+      <article class="chapter-view subject-chinese gushi-reader" id="reciteReader">
+        <header class="gushi-reader-head">
+          <p class="chapter-eyebrow">课标${escapeHtml(text.group)} / 教材${escapeHtml(text.volume)} · ${text.examRequired ? '全国卷默写范围' : '选修推荐'}</p>
+          <h2 class="chapter-title">${escapeHtml(text.title)}</h2>
+          <p class="gushi-byline">${escapeHtml(text.dynasty)} · ${escapeHtml(text.author)}</p>
+          <p class="gushi-source">出处：${escapeHtml(text.source)}</p>
+          <div class="chapter-tags">
+            <span>${escapeHtml(text.genre)}</span>
+            <span>教材 ${escapeHtml(text.volume)}</span>
+            <span>${text.examRequired ? '高考必背' : '选修推荐'}</span>
+            <span>${getStageLabel(text.stages)}</span>
+            <span>共 ${text.pairs.length} 句 · ${notesTotal} 条字词注</span>
+          </div>
+          ${text.scope ? `<p class="gushi-scope"><strong>课标背诵范围</strong>${escapeHtml(text.scope)}</p>` : ''}
+          ${text.intro ? `<p class="gushi-intro">${escapeHtml(text.intro)}</p>` : ''}
+        </header>
+
+        <div class="gushi-pairs">
+          ${text.pairs.map((pair) => `
+            <section class="gushi-pair">
+              <p class="gushi-orig">${escapeHtml(pair.o)}</p>
+              <p class="gushi-trans"><span>译</span>${escapeHtml(pair.t)}</p>
+              ${pair.n.length ? `
+                <details class="gushi-notes" open>
+                  <summary>重点字词 <span>${pair.n.length}</span></summary>
+                  <ul>${pair.n.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
+                </details>
+              ` : ''}
+            </section>
+          `).join('')}
+        </div>
+
+        <footer class="gushi-reader-foot">
+          <div class="chapter-nav">
+            ${prevText
+              ? `<a class="chapter-nav-link" href="${routeHref('recite', { text: prevText.id, group: groupParam, all: allParam })}">${icon('chevronLeft')}<span><small>上一篇</small><strong>${escapeHtml(prevText.title)}</strong></span></a>`
+              : '<span class="chapter-nav-spacer"></span>'}
+            ${nextText
+              ? `<a class="chapter-nav-link is-next" href="${routeHref('recite', { text: nextText.id, group: groupParam, all: allParam })}"><span><small>下一篇</small><strong>${escapeHtml(nextText.title)}</strong></span>${icon('chevronRight')}</a>`
+              : '<span class="chapter-nav-spacer"></span>'}
+          </div>
+        </footer>
+        <p class="gushi-license">
+          原文属公共领域；译文、注释、题解改编自
+          <a href="${GUSHIWEN_META.sourceUrl}" target="_blank" rel="noopener">${escapeHtml(GUSHIWEN_META.source)}</a>，
+          依 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">${escapeHtml(GUSHIWEN_META.license)}</a> 共享。
+          本页仅作非商业学习使用；教材版本或课标要求如有更新，以现行文本为准。
+        </p>
+      </article>
+    `;
+  }
+
+  function renderRecite(params) {
+    const stage = getSelectedStage();
+    const showAll = params.get('all') === '1';
+    const stageTexts = getReciteTexts(showAll);
+    let group = params.get('group') || 'all';
+    if (group !== 'all' && !stageTexts.some((text) => text.group === group)) group = 'all';
+
+    let text = stageTexts.find((item) => item.id === params.get('text')) || null;
+    if (text && group !== 'all' && text.group !== group) text = null;
+    const groupTexts = group === 'all' ? stageTexts : stageTexts.filter((item) => item.group === group);
+    if (!text) text = groupTexts[0] || stageTexts[0] || null;
+
+    if (!text) {
+      return `
+        <section class="page-head gushi-head">
+          <div class="container">
+            <nav class="breadcrumbs" aria-label="面包屑"><a href="#/">首页</a><span>/</span><span>必背篇目</span></nav>
+            <div class="page-head-row"><div><p class="kicker">REQUIRED TEXTS / 72</p><h1 class="page-title">72 篇，<br>先读懂，再背下。</h1></div><p class="page-lead">当前学段暂时没有可用篇目。</p></div>
+          </div>
+        </section>
+      `;
+    }
+
+    state.reciteQuery = params.get('q') || state.reciteQuery || '';
+    state.reciteGroup = group;
+    state.reciteText = text.id;
+    state.reciteShowAll = showAll;
+    const visible = getVisibleReciteTexts(group, state.reciteQuery, showAll);
+    const groupTotal = getReciteGroupTotal(group, showAll);
+    const canExpand = stage && stage.key !== 'g3';
+    const toggleParams = { group: group === 'all' ? undefined : group, text: text.id };
+    if (!showAll) toggleParams.all = 1;
+    const toggleHref = routeHref('recite', toggleParams);
+
+    return `
+      <section class="page-head gushi-head">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="面包屑"><a href="#/">首页</a><span>/</span><span>必背篇目</span></nav>
+          <div class="page-head-row">
+            <div>
+              <p class="kicker">REQUIRED TEXTS / 72</p>
+              <h1 class="page-title">72 篇，<br>先读懂，再背下。</h1>
+            </div>
+            <p class="page-lead">${stage ? `${stage.label}学段 · ` : ''}《普通高中语文课程标准》附录一收录 72 篇（首），其中 60 篇为全国卷默写范围、12 篇为选修推荐。${showAll ? '正在查看全部 72 篇' : `当前显示 ${stageTexts.length} 篇`}；原文、译文、重点字词和题解逐篇可读。</p>
+          </div>
+          <div class="subject-chips gushi-chips" aria-label="按课标分组筛选">
+            ${renderReciteChips(group, showAll)}
+          </div>
+          <p class="gushi-note">分组按课标附录一；教材册次另行标注。两者可能有交错，具体教学进度以本校安排为准。${canExpand ? ` <a class="gushi-all-link" href="${toggleHref}">${showAll ? '只看当前学段' : '查看全部 72 篇'}</a>` : ''}</p>
+        </div>
+      </section>
+
+      <section class="knowledge-layout gushi-layout container">
+        <aside class="knowledge-sidebar gushi-sidebar">
+          <div class="sidebar-head">
+            <h2>篇目目录</h2>
+            <span id="reciteCount" class="sidebar-count">${visible.length} / ${groupTotal}</span>
+          </div>
+          <label class="search-field">
+            <span class="search-field-icon">${icon('search')}</span>
+            <input type="search" data-filter="recite" placeholder="筛选篇目，例如：离骚、杜甫、劝学" value="${escapeHtml(state.reciteQuery)}" aria-label="筛选必背篇目">
+          </label>
+          <div id="reciteList" class="knowledge-list gushi-list">
+            ${renderReciteList(group, state.reciteQuery, text.id, showAll)}
+          </div>
+        </aside>
+        ${renderReciteReader(text, group, showAll)}
+      </section>
+    `;
+  }
+
+  function filterReciteList() {
+    const list = document.getElementById('reciteList');
+    const count = document.getElementById('reciteCount');
+    if (!list) return;
+    const visible = getVisibleReciteTexts(state.reciteGroup, state.reciteQuery, state.reciteShowAll);
+    list.innerHTML = renderReciteList(state.reciteGroup, state.reciteQuery, state.reciteText, state.reciteShowAll);
+    if (count) count.textContent = `${visible.length} / ${getReciteGroupTotal(state.reciteGroup, state.reciteShowAll)}`;
   }
 
   /* ───────────────────────────── 刷题 ───────────────────────────── */
@@ -1980,7 +2208,7 @@
     const safeTab = ['math', 'chinese', 'english', 'resources'].includes(tab) ? tab : 'math';
     const tabs = [
       { key: 'math', label: '数学', count: EXTRAS.math.cards.length },
-      { key: 'chinese', label: '语文', count: EXTRAS.chinese.groups.reduce((sum, group) => sum + group.items.length, 0) },
+      { key: 'chinese', label: '语文', count: GUSHIWEN_TEXTS.length },
       { key: 'english', label: '英语', count: EXTRAS.english.patterns.length },
       { key: 'resources', label: '资料底座', count: RESOURCES.length },
     ];
@@ -2034,20 +2262,22 @@
   }
 
   function renderChineseExtras() {
-    const extra = EXTRAS.chinese;
+    const total = GUSHIWEN_TEXTS.length;
+    const examCount = GUSHIWEN_TEXTS.filter((text) => text.examRequired).length;
     return `
-      <div class="extra-source">${icon('book')} ${extra.source}</div>
-      <div class="recite-groups">
-        ${extra.groups.map((group) => `
-          <section class="recite-group">
-            <div class="recite-title"><span>${group.title}</span><small>${group.items.length} 篇</small></div>
-            <div class="recite-items">
-              ${group.items.map((item) => `<span class="recite-item">${item}</span>`).join('')}
-            </div>
-          </section>
-        `).join('')}
+      <div class="extra-source">${icon('book')} 新课标推荐 72 篇（首）</div>
+      <div class="resource-note classics-cta">
+        <div class="classics-cta-copy">
+          <span class="kicker">REQUIRED TEXTS / 72</span>
+          <h2>72 篇，已经逐篇整理成阅读库。</h2>
+          <p>按《普通高中语文课程标准》附录一收录，原文、译文、重点字词和题解都在同一页。其中 ${examCount} 篇为全国卷默写范围，${total - examCount} 篇为选修推荐；初次进入可按高一、高二、高三查看。</p>
+          <div class="classics-cta-tags">
+            <span>必修</span><span>选择性必修</span><span>选修</span><span>诗词曲</span>
+          </div>
+        </div>
+        <a class="btn btn-primary" href="#/recite">打开必背篇目 ${icon('arrowRight')}</a>
       </div>
-      <p class="source-note">${extra.note}</p>
+      <p class="source-note">旧版 41 篇清单已不再作为背诵范围；古诗文原文、译文、注释和题解来源见阅读库页脚与“资料底座”。</p>
     `;
   }
 
@@ -2091,6 +2321,9 @@
         <div class="exam-source-links">
           ${(typeof EXAM_SOURCES !== 'undefined' ? EXAM_SOURCES : []).map((source) => `<a class="extra-source" href="${source.url}" target="_blank" rel="noopener">${escapeHtml(source.name)} · ${escapeHtml(source.license)}</a>`).join('')}
         </div>
+      </div>
+      <div class="resource-note exam-reference">
+        <p><strong>古诗文阅读：</strong>“必背篇目”按《普通高中语文课程标准（2017 年版 2025 年修订）》附录一收录 72 篇（首）。原文属公共领域；译文、注释、题解改编自 <a href="${GUSHIWEN_META.sourceUrl}" target="_blank" rel="noopener">${escapeHtml(GUSHIWEN_META.source)}</a>，依 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">${escapeHtml(GUSHIWEN_META.license)}</a> 共享，仅作非商业学习使用。</p>
       </div>
       <div class="resource-groups">
         ${subjectOrder.map((subjectKey) => {
@@ -2137,6 +2370,18 @@
       return { chapter, score };
     }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 5);
 
+    const texts = getStageReciteTexts().map((text) => {
+      const haystack = normalize([
+        text.title, text.author, text.dynasty, text.group, text.intro,
+        text.pairs.map((pair) => `${pair.o} ${pair.t}`).join(' '),
+      ].join(' '));
+      if (!haystack.includes(term)) return null;
+      let score = 0;
+      if (normalize(text.title).includes(term)) score += 3;
+      if (normalize(`${text.author} ${text.dynasty}`).includes(term)) score += 2;
+      return { text, score };
+    }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 6);
+
     const formulas = getStageFormulas().map((formula) => {
       const subject = SUBJECTS[formula.subject];
       const haystack = normalize(`${formula.group} ${formula.name} ${formula.expr} ${formula.note} ${subject.name}`);
@@ -2153,7 +2398,7 @@
       return card;
     }).filter(Boolean).slice(0, 4);
 
-    return { chapters, formulas, cards, total: chapters.length + formulas.length + cards.length };
+    return { chapters, texts, formulas, cards, total: chapters.length + texts.length + formulas.length + cards.length };
   }
 
   function updateSearchResults() {
@@ -2166,7 +2411,7 @@
           <p class="search-empty-title">想查什么？</p>
           <p class="search-empty-desc">输入知识点、公式名或关键词，例如“氧化还原”“方差”“光合作用”。</p>
           <div class="search-suggestions">
-            ${['牛顿第二定律', '化学平衡', '光合作用', '遗传定律', '电磁感应', '动量守恒'].map((term) => `<button type="button" class="suggestion" data-search-suggest="${term}">${term}</button>`).join('')}
+            ${['牛顿第二定律', '化学平衡', '光合作用', '遗传定律', '电磁感应', '动量守恒', '离骚'].map((term) => `<button type="button" class="suggestion" data-search-suggest="${term}">${term}</button>`).join('')}
           </div>
           <div class="search-shortcuts">
             <a class="shortcut" href="#/knowledge">${icon('book')}<span>知识库</span><small>${getStageChapters().length} 个模块</small></a>
@@ -2196,6 +2441,20 @@
               </a>
             `;
           }).join('')}
+        </section>
+      `);
+    }
+    if (results.texts.length) {
+      groups.push(`
+        <section class="search-group">
+          <div class="search-group-head"><span>必背篇目</span><small>${results.texts.length}</small></div>
+          ${results.texts.map(({ text }) => `
+            <a class="search-result subject-chinese" href="${routeHref('recite', { text: text.id })}">
+              <span class="sr-type">语文 · ${escapeHtml(text.group)}</span>
+              <span class="sr-copy"><strong class="sr-title">${highlight(text.title, query)}</strong><small class="sr-desc">${highlight(`${text.author} · ${text.genre}`, query)}</small></span>
+              <span class="sr-arrow">${icon('arrowUpRight')}</span>
+            </a>
+          `).join('')}
         </section>
       `);
     }
@@ -2363,6 +2622,10 @@
     const link = event.target.closest('a[href^="#/"]');
     if (link) {
       closeSearch();
+      if (link.closest('#reciteList')) {
+        state.reciteReaderScroll = true;
+        window.setTimeout(() => { state.reciteReaderScroll = false; }, 1200);
+      }
     }
   });
 
@@ -2375,6 +2638,10 @@
     if (target.matches('[data-filter="knowledge"]')) {
       state.knowledgeQuery = target.value;
       filterKnowledgeList();
+    }
+    if (target.matches('[data-filter="recite"]')) {
+      state.reciteQuery = target.value;
+      filterReciteList();
     }
     if (target.matches('[data-filter="formula"]')) {
       state.formulaQuery = target.value;
