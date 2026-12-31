@@ -941,6 +941,7 @@
     const prevChapter = siblings[siblingIndex - 1] || null;
     const nextChapter = siblings[siblingIndex + 1] || null;
     const related = getStageQuestions(chapter.subject, chapter.id);
+    const exerciseLimit = related.length > 15 ? 12 : null;
     const subject = SUBJECTS[chapter.subject];
     const isMastered = Boolean(state.storage.mastered[chapter.id]);
 
@@ -1019,7 +1020,7 @@
             </div>
             <div class="chapter-related">
               ${related.length
-                ? `<a class="related-practice" href="${routeHref('practice', { chapter: chapter.id, start: 1 })}">${icon('target')} 学完这一章，练这一章 · ${related.length} 道题</a>`
+                ? `<a class="related-practice" href="${routeHref('practice', { chapter: chapter.id, count: exerciseLimit || undefined, start: 1 })}">${icon('target')} ${exerciseLimit ? `从 ${related.length} 道题中随机练 ${exerciseLimit} 道` : `学完这一章，练这一章 · ${related.length} 道题`}</a>`
                 : `<a class="related-practice" href="${routeHref('practice', { subject: chapter.subject })}">${icon('target')} 按科练习</a>`}
               ${chapter.id === 'z6' ? `<a class="related-practice" href="#/recite">${icon('book')} 打开 72 篇必背篇目</a>` : ''}
               <span class="source-note">内容提炼自：${chapter.source}</span>
@@ -1721,6 +1722,9 @@
     const total = quiz.questions.length;
     const percent = Math.round((quiz.correct / total) * 100);
     const wrongAnswers = quiz.answers.filter((answer) => !answer.correct);
+    const retryHref = quiz.chapter
+      ? routeHref('practice', { chapter: quiz.chapter, count: Math.min(quiz.questions.length, 12), start: 1 })
+      : routeHref('practice', { subject: quiz.subject, count: 5, start: 1 });
     return `
       <section class="quiz-shell container">
         <div class="quiz-top">
@@ -1741,7 +1745,7 @@
               <div><span>正确率</span><strong>${percent}%</strong></div>
             </div>
             <div class="finish-actions">
-              ${wrongAnswers.length ? `<a class="btn btn-primary" href="${routeHref('practice', { subject: quiz.subject, count: 5, start: 1 })}">再来一组 ${icon('arrowRight')}</a><a class="btn btn-ghost" href="${routeHref('practice', { wrong: 1, start: 1 })}">错题回炉 ${icon('rotate')}</a>` : `<a class="btn btn-primary" href="${routeHref('practice', { subject: quiz.subject, count: 5, start: 1 })}">再来一组 ${icon('arrowRight')}</a><a class="btn btn-ghost" href="#/knowledge">回到知识库 ${icon('book')}</a>`}
+              ${wrongAnswers.length ? `<a class="btn btn-primary" href="${retryHref}">再来一组 ${icon('arrowRight')}</a><a class="btn btn-ghost" href="${routeHref('practice', { wrong: 1, start: 1 })}">错题回炉 ${icon('rotate')}</a>` : `<a class="btn btn-primary" href="${retryHref}">再来一组 ${icon('arrowRight')}</a><a class="btn btn-ghost" href="#/knowledge">回到知识库 ${icon('book')}</a>`}
             </div>
           </div>
         </div>
