@@ -20,7 +20,7 @@ const SITE_META = {
     focusPages: 2402,
     duplicateFiles: 1,
   },
-  version: '2.6.0',
+  version: '2.7.0',
   updated: '2026-12-31',
   repo: 'gewu-wuhuasheng',
   repoOwner: 'zongsi-student07',
@@ -137,8 +137,8 @@ const SUBJECTS = {
     deep: '#0b5a62',
     headline: '先写对，再写好看',
     blurb: '语法、应用文与读后续写，把句子写正确，再把文章写出变化。',
-    tags: ['语法', '写作', '读后续写'],
-    modules: 7,
+    tags: ['语法', '阅读', '写作', '读后续写'],
+    modules: 8,
   },
 };
 

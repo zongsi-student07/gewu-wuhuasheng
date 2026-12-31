@@ -170,6 +170,18 @@ const NEW_QUESTIONS = [
     options: ['He felt very nervous.', 'His hands shook as he reached for the door handle.', 'He was nervous and did not know what to do.', 'Nervousness filled his heart.'], answer: 1,
     explain: '通过“手发抖、伸手去够门把”的动作表现紧张，属于 show；其余选项直接说明情绪，属于 tell。',
   },
+  {
+    id: 'q-e8-1', subject: 'english', chapterId: 'e8', level: '基础', tag: '阅读方法',
+    stem: '做英语阅读理解时，下列做法最合理的一项是（　）。',
+    options: ['先通读全文并记住每个单词，再开始看题', '先看题干、圈关键词，再回原文定位', '只凭生活常识判断，不必回原文', '选项里出现原文原词越多，越可能是答案'], answer: 1,
+    explain: '阅读理解应先看题干、圈关键词，再回原文定位；原词复现可能是陷阱，必须核对语境、范围和逻辑关系。',
+  },
+  {
+    id: 'q-e8-2', subject: 'english', chapterId: 'e8', level: '基础', tag: '主旨大意',
+    stem: '题目问 What is the text mainly about? 时，最应该优先关注（　）。',
+    options: ['文章中的个别数字', '首尾段、段落主题句和反复出现的词', '只读第一句', '作者使用的某个生僻词'], answer: 1,
+    explain: '主旨题要覆盖全文中心，优先看首尾段、各段主题句和反复出现的核心词；只读第一句或抓个别细节容易以偏概全。',
+  },
 ];
 
 const NEW_FLASHCARDS = [
@@ -198,6 +210,8 @@ const NEW_FLASHCARDS = [
   { id: 'f-e6-2', subject: 'english', chapterId: 'e6', front: '系动词后用形容词还是副词？', back: '系动词（be, look, sound, feel, become, get 等）后通常用形容词作表语；修饰实义动词、形容词或副词时用副词。' },
   { id: 'f-e7-1', subject: 'english', chapterId: 'e7', front: '读后续写如何做到不跑题？', back: '抓住原文人物、冲突、伏笔和两段首句，只解决原文留下的问题，不另起人物和背景。' },
   { id: 'f-e7-2', subject: 'english', chapterId: 'e7', front: '读后续写中怎样做到 show, don’t tell？', back: '用动作、神态、语言和环境细节表现情绪，少用“他很紧张”“他很害怕”这类直接判断。' },
+  { id: 'f-e8-1', subject: 'english', chapterId: 'e8', front: '细节理解题如何避免被原词复现误导？', back: '回原文核对题干关键词，注意同义替换以及范围、时间、因果、主体是否被偷换；原词照搬不一定是答案。' },
+  { id: 'f-e8-2', subject: 'english', chapterId: 'e8', front: 'What is the text mainly about? 这类题看哪里？', back: '优先看首尾段、各段主题句和反复出现的核心词；标题要覆盖全文，不能只概括一段。' },
 ];
 
 QUESTIONS.push(...NEW_QUESTIONS);
