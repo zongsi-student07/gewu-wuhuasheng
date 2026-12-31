@@ -6,7 +6,9 @@
   'use strict';
 
   const STORAGE_KEY = 'gewu-study-v1';
+  document.documentElement.dataset.appVersion = SITE_META.version;
   const app = document.getElementById('app');
+  const stageGate = document.getElementById('stageGate');
   const searchLayer = document.getElementById('searchLayer');
   const searchInput = document.querySelector('[data-search-input]');
   const searchResults = document.getElementById('searchResults');
@@ -14,6 +16,7 @@
   const scrollBar = document.getElementById('scrollProgress');
 
   const CHAPTER_MAP = Object.fromEntries(CHAPTERS.map((chapter) => [chapter.id, chapter]));
+  const STAGE_INDEX = Object.fromEntries(STAGES.map((stage, index) => [stage.key, index]));
   const QUESTION_MAP = Object.fromEntries(QUESTIONS.map((question) => [question.id, question]));
   const FLASHCARD_MAP = Object.fromEntries(FLASHCARDS.map((card) => [card.id, card]));
   const SUBJECT_VALUES = new Set(['all', ...SUBJECT_KEYS]);
@@ -32,6 +35,8 @@
     cards: null,
     searchQuery: '',
     searchOpen: false,
+    stageGateOpen: false,
+    stageGateMandatory: false,
   };
 
   /* ───────────────────────────── 基础工具 ───────────────────────────── */
@@ -118,6 +123,7 @@
       cardsKnown: {},
       quiz: { answered: 0, correct: 0, wrong: [], sessions: 0 },
       tasks: {},
+      stage: null,
     };
   }
 
@@ -138,6 +144,7 @@
           sessions: Number(parsed.quiz && parsed.quiz.sessions) || 0,
         },
         tasks: parsed.tasks && typeof parsed.tasks === 'object' ? parsed.tasks : {},
+        stage: STAGE_KEYS.includes(parsed.stage) ? parsed.stage : null,
       };
     } catch (error) {
       return fallback;
@@ -184,11 +191,11 @@
   }
 
   function getMasteredCount(subject) {
-    return CHAPTERS.filter((chapter) => (!subject || chapter.subject === subject) && state.storage.mastered[chapter.id]).length;
+    return getStageChapters(subject).filter((chapter) => state.storage.mastered[chapter.id]).length;
   }
 
   function getCardKnownCount(subject) {
-    return FLASHCARDS.filter((card) => (!subject || card.subject === subject) && state.storage.cardsKnown[card.id]).length;
+    return getStageCards(subject).filter((card) => state.storage.cardsKnown[card.id]).length;
   }
 
   function getAccuracy() {
@@ -206,6 +213,83 @@
     state.storage.quiz.wrong = state.storage.quiz.wrong.filter((id) => id !== questionId);
   }
 
+  function getSelectedStage() {
+    return STAGES.find((stage) => stage.key === state.storage.stage) || null;
+  }
+
+  function getSelectedStageIndex() {
+    return state.storage.stage ? STAGE_INDEX[state.storage.stage] : -1;
+  }
+
+  function itemStages(item) {
+    if (!item) return null;
+    if (Array.isArray(item.stages) && item.stages.length) return item.stages;
+    return item.stage ? [item.stage] : null;
+  }
+
+  function matchesSelectedStage(item) {
+    const selectedIndex = getSelectedStageIndex();
+    if (selectedIndex < 0) return true;
+    const stages = itemStages(item);
+    if (!stages) return true;
+    return stages.some((key) => STAGE_INDEX[key] !== undefined && STAGE_INDEX[key] <= selectedIndex);
+  }
+
+  function getStageChapters(subject = null) {
+    return CHAPTERS.filter((chapter) => (!subject || chapter.subject === subject) && matchesSelectedStage(chapter));
+  }
+
+  function questionChapter(question) {
+    return question && question.chapterId ? CHAPTER_MAP[question.chapterId] : null;
+  }
+
+  function questionMatchesStage(question) {
+    const chapter = questionChapter(question);
+    return chapter ? matchesSelectedStage(chapter) : matchesSelectedStage(question);
+  }
+
+  function getStageQuestions(subject = null, chapterId = null) {
+    return QUESTIONS.filter((question) => {
+      if (subject && subject !== 'all' && question.subject !== subject) return false;
+      if (chapterId && question.chapterId !== chapterId) return false;
+      return questionMatchesStage(question);
+    });
+  }
+
+  function getStageCards(subject = null) {
+    return FLASHCARDS.filter((card) => {
+      if (subject && subject !== 'all' && card.subject !== subject) return false;
+      const chapter = card.chapterId ? CHAPTER_MAP[card.chapterId] : null;
+      return chapter ? matchesSelectedStage(chapter) : matchesSelectedStage(card);
+    });
+  }
+
+  function getStageFormulas(subject = null) {
+    return FORMULAS.filter((formula) => {
+      if (subject && subject !== 'all' && formula.subject !== subject) return false;
+      return matchesSelectedStage(formula);
+    });
+  }
+
+  function getStageWrongQuestions() {
+    return getStageQuestions().filter((question) => state.storage.quiz.wrong.includes(question.id));
+  }
+
+  function getStageLabel(stages = null) {
+    const list = stages || (state.storage.stage ? [state.storage.stage] : []);
+    if (!list.length) return '未选择学段';
+    const labels = STAGES.filter((stage) => list.includes(stage.key)).map((stage) => stage.label);
+    return labels.join(' / ');
+  }
+
+  function getSubjectModuleTotal(subject = null) {
+    return getStageChapters(subject).length;
+  }
+
+  function getQuestionKindLabel(question) {
+    return question && question.kind === 'exam' ? '高考真题' : '原创演练';
+  }
+
   function markChapter(chapterId) {
     if (state.storage.mastered[chapterId]) {
       delete state.storage.mastered[chapterId];
@@ -215,6 +299,73 @@
       state.storage.mastered[chapterId] = new Date().toISOString();
       saveStorage();
       toast('已标记掌握，继续保持');
+    }
+  }
+
+  function updateStageUI() {
+    const stage = getSelectedStage();
+    const label = document.getElementById('headerStageLabel');
+    const switchButton = document.getElementById('stageSwitch');
+    if (label) label.textContent = stage ? stage.label : '未选择';
+    if (switchButton) {
+      switchButton.setAttribute('aria-expanded', state.stageGateOpen ? 'true' : 'false');
+      switchButton.setAttribute('title', stage ? `当前学段：${stage.label}，点击切换` : '选择学段');
+    }
+    if (!stageGate) return;
+    stageGate.querySelectorAll('[data-action="select-stage"]').forEach((button) => {
+      const active = button.dataset.stage === state.storage.stage;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const close = stageGate.querySelector('.stage-gate-close');
+    if (close) close.hidden = state.stageGateMandatory;
+  }
+
+  function openStageGate({ mandatory = false } = {}) {
+    if (!stageGate) return;
+    if (state.searchOpen) closeSearch();
+    state.stageGateOpen = true;
+    state.stageGateMandatory = mandatory;
+    stageGate.hidden = false;
+    stageGate.setAttribute('aria-hidden', 'false');
+    stageGate.classList.toggle('is-mandatory', mandatory);
+    document.body.classList.add('stage-open');
+    const switchButton = document.getElementById('stageSwitch');
+    if (switchButton) switchButton.setAttribute('aria-expanded', 'true');
+    updateStageUI();
+    const focusTarget = stageGate.querySelector('[data-action="select-stage"].is-active')
+      || stageGate.querySelector('[data-action="select-stage"]');
+    if (focusTarget) focusTarget.focus();
+  }
+
+  function closeStageGate(force = false) {
+    if (!stageGate || !state.stageGateOpen) return;
+    if (state.stageGateMandatory && !force) return;
+    state.stageGateOpen = false;
+    state.stageGateMandatory = false;
+    stageGate.hidden = true;
+    stageGate.setAttribute('aria-hidden', 'true');
+    stageGate.classList.remove('is-mandatory');
+    document.body.classList.remove('stage-open');
+    const switchButton = document.getElementById('stageSwitch');
+    if (switchButton) switchButton.setAttribute('aria-expanded', 'false');
+    updateStageUI();
+  }
+
+  function chooseStage(stageKey) {
+    if (!STAGE_KEYS.includes(stageKey)) return;
+    const changed = state.storage.stage !== stageKey;
+    state.storage.stage = stageKey;
+    saveStorage();
+    state.quiz = null;
+    state.cards = null;
+    state.knowledgeChapterContext = null;
+    state.knowledgeTab = 'notes';
+    closeStageGate(true);
+    render();
+    if (changed) {
+      const stage = getSelectedStage();
+      toast(`已切换到${stage ? stage.label : ''}学段`);
     }
   }
 
@@ -307,6 +458,7 @@
       initReveal();
     }
     updateHeaderState();
+    updateStageUI();
     updateScrollProgress();
     syncSearchShortcuts();
     if (animate) centerActiveNav();
@@ -363,7 +515,7 @@
   }
 
   function openSearch() {
-    if (!searchLayer) return;
+    if (!searchLayer || state.stageGateOpen) return;
     state.searchOpen = true;
     searchLayer.hidden = false;
     searchLayer.setAttribute('aria-hidden', 'false');
@@ -406,17 +558,22 @@
   function renderHome() {
     const exam = getGaokaoInfo();
     const now = new Date();
+    const stage = getSelectedStage();
+    const stageChapters = getStageChapters();
+    const stageQuestions = getStageQuestions();
+    const stageCards = getStageCards();
     const tasks = getDailyRouteTasks();
     const doneToday = tasks.filter((task) => task.done).length;
-    const mastered = CHAPTERS.filter((chapter) => state.storage.mastered[chapter.id]).length;
-    const masteredPercent = Math.round((mastered / CHAPTERS.length) * 100);
+    const mastered = stageChapters.filter((chapter) => state.storage.mastered[chapter.id]).length;
+    const masteredPercent = stageChapters.length ? Math.round((mastered / stageChapters.length) * 100) : 0;
     const accuracy = getAccuracy();
-    const wrongCount = state.storage.quiz.wrong.length;
+    const wrongCount = getStageWrongQuestions().length;
     const cardsKnown = getCardKnownCount();
 
-    const featured = ['p2', 'c5', 'b3'].map((id) => CHAPTER_MAP[id]).filter(Boolean);
+    const featured = getFeaturedChapters();
     const tickerItems = [
       'F = ma', 'N₂ + 3H₂ ⇌ 2NH₃', 'DNA → RNA → 蛋白质', 'v = v₀ + at',
+      'f(x) = sin x', 'aₙ = a₁ + (n−1)d', '过去分词 · done', '虚拟语气 · were',
       'Ksp', '光合作用', '动量守恒', '元素周期律', '细胞呼吸', '电磁感应',
     ];
 
@@ -424,19 +581,19 @@
       <section class="hero">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow reveal">GAOKAO · PHYSICS / CHEMISTRY / BIOLOGY</p>
+            <p class="eyebrow reveal">GAOKAO · SIX SUBJECTS${stage ? ` · ${stage.label}` : ''}</p>
             <h1 class="hero-title reveal">把物化生，<br><span class="hero-highlight">学成你的底气。</span></h1>
-            <p class="hero-lead reveal">21 个核心模块，把三科知识重新编排成可理解、可练习、可复习的路线。每天一点，持续向前。</p>
+            <p class="hero-lead reveal">${stage ? `${stage.label}学段，` : ''}物化生是主线，语数英是底盘。六科知识按“读知识、做练习、再回忆”的路径编排，每天一点，持续向前。</p>
             <div class="hero-actions reveal">
               <button class="btn btn-primary" type="button" data-action="scroll-to" data-target="today">开始今日路线 ${icon('arrowRight')}</button>
               <a class="btn btn-ghost" href="#/knowledge">进入知识库 ${icon('arrowUpRight')}</a>
             </div>
             <div class="hero-stats reveal">
-              <div class="hero-stat"><strong>${CHAPTERS.length}</strong><span>核心模块</span></div>
-              <div class="hero-stat"><strong>${QUESTIONS.length}</strong><span>原创练习</span></div>
-              <div class="hero-stat"><strong>${FLASHCARDS.length}</strong><span>回忆卡片</span></div>
+              <div class="hero-stat"><strong>${stageChapters.length}</strong><span>核心模块</span></div>
+              <div class="hero-stat"><strong>${stageQuestions.length}</strong><span>练习题目</span></div>
+              <div class="hero-stat"><strong>${stageCards.length}</strong><span>回忆卡片</span></div>
             </div>
-            <p class="hero-source reveal">基于九科资料库 · 聚焦 ${SITE_META.subjectCount} 科 · ${SITE_META.sourceCount} 份资料 · ${formatNumber(SITE_META.sourcePages)} 页重新编排</p>
+            <p class="hero-source reveal">${stage ? `当前学段：${stage.label}。` : ''}基于九科资料库 · 聚焦 ${SITE_META.subjectCount} 科 · ${SITE_META.sourceCount} 份资料 · ${formatNumber(SITE_META.sourcePages)} 页重新编排</p>
           </div>
           <div class="hero-art reveal" aria-label="格物计划学习台视觉">
             <div class="venn-stage" aria-hidden="true">
@@ -473,7 +630,7 @@
               <p class="kicker">TODAY'S ROUTE</p>
               <h2 class="section-title">今天，先做这三件事。</h2>
             </div>
-            <p class="section-desc">任务会按日期轮换，三科交替出场。完成一项，点一下左边的小方框。</p>
+            <p class="section-desc">任务会按日期轮换，六科交替出场。完成一项，点一下左边的小方框。</p>
           </div>
           <div class="today-layout">
             <div class="today-board reveal">
@@ -498,7 +655,7 @@
                 <div class="progress-copy">
                   <p class="kicker">YOUR MAP</p>
                   <h3 class="progress-title">进度不是排名，是地图。</h3>
-                  <p class="progress-desc">已掌握 <strong>${mastered}</strong> / ${CHAPTERS.length} 个模块。先点亮一个，再点亮下一个。</p>
+                  <p class="progress-desc">已掌握 <strong>${mastered}</strong> / ${stageChapters.length} 个模块。先点亮一个，再点亮下一个。</p>
                 </div>
               </div>
               <div class="subject-progress-list">
@@ -507,7 +664,7 @@
               <div class="progress-mini">
                 <div class="mini-stat"><span class="mini-value">${state.storage.quiz.answered}</span><span class="mini-label">累计作答</span></div>
                 <div class="mini-stat"><span class="mini-value">${accuracy === null ? '—' : `${accuracy}%`}</span><span class="mini-label">正确率</span></div>
-                <div class="mini-stat"><span class="mini-value">${cardsKnown}/${FLASHCARDS.length}</span><span class="mini-label">卡片掌握</span></div>
+                <div class="mini-stat"><span class="mini-value">${cardsKnown}/${stageCards.length}</span><span class="mini-label">卡片掌握</span></div>
               </div>
               ${wrongCount ? `<a class="wrong-shortcut" href="#/practice?wrong=1&start=1">${icon('rotate')} 错题本里还有 ${wrongCount} 题待回炉</a>` : ''}
             </aside>
@@ -519,10 +676,10 @@
         <div class="container">
           <div class="section-head reveal">
             <div>
-              <p class="kicker">THREE SUBJECTS</p>
-              <h2 class="section-title">三科，各有各的秩序。</h2>
+              <p class="kicker">SIX SUBJECTS</p>
+              <h2 class="section-title">六科，各有各的秩序。</h2>
             </div>
-            <p class="section-desc">物理看过程，化学看守恒，生物看结构与功能。用不同的方式理解，用同一种节奏复习。</p>
+            <p class="section-desc">物化生是主场，语数英是底盘。按你的学段，把每一科放回它该在的位置。</p>
           </div>
           <div class="subject-grid">
             ${SUBJECT_ORDER.map((key) => renderSubjectCard(key)).join('')}
@@ -535,9 +692,9 @@
           <div class="section-head reveal">
             <div>
               <p class="kicker">START HERE</p>
-              <h2 class="section-title">这三块，值得先啃。</h2>
+              <h2 class="section-title">当前学段，先啃这三块。</h2>
             </div>
-            <p class="section-desc">如果不知道从哪里开始，就从这三块高频内容进入。每个模块都配了易错清单和一道典例。</p>
+            <p class="section-desc">如果不知道从哪里开始，就从这三块内容进入。每个模块都配了易错清单和一道典例。</p>
           </div>
           <div class="feature-grid">
             ${featured.map((chapter) => renderFeatureCard(chapter)).join('')}
@@ -597,15 +754,36 @@
     `;
   }
 
+  function getFeaturedChapters() {
+    const stageKey = state.storage.stage || 'g1';
+    const preferredByStage = {
+      g1: ['p2', 'c1', 'b1'],
+      g2: ['p4', 'c5', 'b5'],
+      g3: ['p7', 'c6', 'b7'],
+    };
+    const preferred = (preferredByStage[stageKey] || preferredByStage.g1)
+      .map((id) => CHAPTER_MAP[id])
+      .filter((chapter) => chapter && matchesSelectedStage(chapter));
+    const remaining = getStageChapters().filter((chapter) => !preferred.includes(chapter));
+    return [...preferred, ...remaining].slice(0, 3);
+  }
+
+  function taskStorageKey(index) {
+    return `${state.storage.stage || 'none'}-${index}`;
+  }
+
   function getDailyRouteTasks() {
     const seed = dayOfYear();
     const types = ['read', 'practice', 'cards'];
+    const subjectCandidates = SUBJECT_KEYS.filter((key) => getStageChapters(key).length);
     const tasks = [];
     for (let index = 0; index < 3; index += 1) {
-      const subjectKey = SUBJECT_KEYS[(seed + index) % SUBJECT_KEYS.length];
+      const subjectKey = subjectCandidates[(seed + index) % subjectCandidates.length] || SUBJECT_KEYS[0];
       const subject = SUBJECTS[subjectKey];
-      const type = types[(seed + index) % types.length];
-      const chapters = CHAPTERS.filter((chapter) => chapter.subject === subjectKey);
+      let type = types[(seed + index) % types.length];
+      const chapters = getStageChapters(subjectKey);
+      if (type === 'cards' && !getStageCards(subjectKey).length) type = 'read';
+      if (type === 'practice' && !getStageQuestions(subjectKey).length) type = 'read';
       const chapter = chapters[(seed + index) % chapters.length];
       const route = ROUTE_TYPES[type];
       let title = '';
@@ -633,7 +811,7 @@
         title,
         href,
         meta,
-        done: Boolean(state.storage.tasks[todayKey()] && state.storage.tasks[todayKey()][index]),
+        done: Boolean(state.storage.tasks[todayKey()] && state.storage.tasks[todayKey()][taskStorageKey(index)]),
       });
     }
     return tasks;
@@ -658,12 +836,13 @@
   function renderSubjectProgressRow(subjectKey) {
     const subject = SUBJECTS[subjectKey];
     const done = getMasteredCount(subjectKey);
-    const percent = Math.round((done / subject.modules) * 100);
+    const total = getSubjectModuleTotal(subjectKey);
+    const percent = total ? Math.round((done / total) * 100) : 0;
     return `
       <a class="subject-progress-row subject-${subjectKey}" href="${routeHref('knowledge', { subject: subjectKey })}">
         <span class="sp-label"><span class="sp-dot"></span>${subject.name}</span>
         <span class="sp-bar"><i style="width:${percent}%"></i></span>
-        <span class="sp-count">${done}/${subject.modules}</span>
+        <span class="sp-count">${done}/${total}</span>
       </a>
     `;
   }
@@ -671,7 +850,8 @@
   function renderSubjectCard(subjectKey) {
     const subject = SUBJECTS[subjectKey];
     const done = getMasteredCount(subjectKey);
-    const percent = Math.round((done / subject.modules) * 100);
+    const total = getSubjectModuleTotal(subjectKey);
+    const percent = total ? Math.round((done / total) * 100) : 0;
     return `
       <article class="subject-card subject-${subjectKey} reveal">
         <div class="subject-top">
@@ -687,7 +867,7 @@
         </div>
         <div class="subject-footer">
           <div class="subject-progress">
-            <span class="subject-progress-label">模块掌握 ${done}/${subject.modules}</span>
+            <span class="subject-progress-label">模块掌握 ${done}/${total}</span>
             <span class="subject-progress-bar"><i style="width:${percent}%"></i></span>
           </div>
           <a class="subject-enter" href="${routeHref('knowledge', { subject: subjectKey })}">进入${subject.name} ${icon('arrowUpRight')}</a>
@@ -721,15 +901,21 @@
   /* ───────────────────────────── 知识库 ───────────────────────────── */
 
   function renderKnowledge(params) {
+    const stage = getSelectedStage();
+    const stageChapters = getStageChapters();
     let filter = params.get('subject') || 'all';
     if (!SUBJECT_VALUES.has(filter)) filter = 'all';
     let chapter = CHAPTER_MAP[params.get('chapter')] || null;
+    if (chapter && !matchesSelectedStage(chapter)) chapter = null;
     if (chapter && filter !== 'all' && chapter.subject !== filter) {
       filter = chapter.subject;
     }
     if (!chapter) {
-      const pool = filter === 'all' ? CHAPTERS : CHAPTERS.filter((item) => item.subject === filter);
-      chapter = pool[0] || CHAPTERS[0];
+      const pool = filter === 'all' ? stageChapters : stageChapters.filter((item) => item.subject === filter);
+      chapter = pool[0] || stageChapters[0] || CHAPTERS[0];
+    }
+    if (!chapter) {
+      return `<section class="page-head knowledge-head"><div class="container"><nav class="breadcrumbs" aria-label="面包屑"><a href="#/">首页</a><span>/</span><span>知识库</span></nav><div class="page-head-row"><div><p class="kicker">KNOWLEDGE BASE</p><h1 class="page-title">把知识，放回它该在的位置。</h1></div><p class="page-lead">当前学段暂时没有可用模块。</p></div></div></section>`;
     }
     state.knowledgeFilter = filter;
     state.knowledgeQuery = params.get('q') || state.knowledgeQuery || '';
@@ -739,11 +925,11 @@
       state.knowledgeChapterContext = chapter.id;
     }
 
-    const siblings = CHAPTERS.filter((item) => item.subject === chapter.subject);
+    const siblings = getStageChapters(chapter.subject);
     const siblingIndex = siblings.findIndex((item) => item.id === chapter.id);
     const prevChapter = siblings[siblingIndex - 1] || null;
     const nextChapter = siblings[siblingIndex + 1] || null;
-    const related = QUESTIONS.filter((question) => question.chapterId === chapter.id);
+    const related = getStageQuestions(chapter.subject, chapter.id);
     const subject = SUBJECTS[chapter.subject];
     const isMastered = Boolean(state.storage.mastered[chapter.id]);
 
@@ -762,7 +948,7 @@
               <p class="kicker">KNOWLEDGE BASE</p>
               <h1 class="page-title">把知识，放回它该在的位置。</h1>
             </div>
-            <p class="page-lead">按三科、七个模块整理。先读笔记，再用易错清单和典例检验理解。动手做，比只看更接近掌握。</p>
+            <p class="page-lead">${stage ? `${stage.label}学段 · ` : ''}六科按模块整理。先读笔记，再用易错清单和典例检验理解；学完一章，直接做对应练习。</p>
           </div>
           <div class="subject-chips" aria-label="按学科筛选">
             ${renderKnowledgeChips(filter, chapter)}
@@ -774,7 +960,7 @@
         <aside class="knowledge-sidebar">
           <div class="sidebar-head">
             <h2>模块目录</h2>
-            <span id="knowledgeCount" class="sidebar-count">${getVisibleChapters(filter, state.knowledgeQuery).length} / ${CHAPTERS.length}</span>
+            <span id="knowledgeCount" class="sidebar-count">${getVisibleChapters(filter, state.knowledgeQuery).length} / ${stageChapters.length}</span>
           </div>
           <label class="search-field">
             <span class="search-field-icon">${icon('search')}</span>
@@ -788,7 +974,7 @@
         <article class="chapter-view subject-${chapter.subject}" id="chapterView">
           <header class="chapter-head">
             <div class="chapter-head-copy">
-              <p class="chapter-eyebrow">${subject.en} / MODULE ${pad(chapter.no)}</p>
+              <p class="chapter-eyebrow">${subject.en} / MODULE ${pad(chapter.no)} · ${getStageLabel(chapter.stages)}</p>
               <h2 class="chapter-title">${chapter.title}</h2>
               <p class="chapter-subtitle">${chapter.subtitle}</p>
               <p class="chapter-summary">${chapter.summary}</p>
@@ -822,7 +1008,7 @@
             </div>
             <div class="chapter-related">
               ${related.length
-                ? `<a class="related-practice" href="${routeHref('practice', { chapter: chapter.id, start: 1 })}">${icon('target')} 练这一章 · ${related.length} 道原创题</a>`
+                ? `<a class="related-practice" href="${routeHref('practice', { chapter: chapter.id, start: 1 })}">${icon('target')} 学完这一章，练这一章 · ${related.length} 道题</a>`
                 : `<a class="related-practice" href="${routeHref('practice', { subject: chapter.subject })}">${icon('target')} 按科练习</a>`}
               <span class="source-note">内容提炼自：${chapter.source}</span>
             </div>
@@ -837,9 +1023,9 @@
     return chips.map((chip) => {
       const targetChapter = chip.key === filter
         ? chapter
-        : (chip.key === 'all' ? chapter : CHAPTERS.find((item) => item.subject === chip.key));
+        : (chip.key === 'all' ? chapter : getStageChapters(chip.key)[0]);
       const active = filter === chip.key;
-      const href = routeHref('knowledge', { subject: chip.key, chapter: targetChapter.id });
+      const href = routeHref('knowledge', { subject: chip.key, chapter: targetChapter ? targetChapter.id : undefined });
       return `<a class="chip ${active ? 'is-active' : ''} ${chip.key !== 'all' ? `subject-${chip.key}` : ''}" href="${href}" aria-current="${active ? 'page' : 'false'}">${chip.name}</a>`;
     }).join('');
   }
@@ -847,6 +1033,7 @@
   function getVisibleChapters(filter, query) {
     const term = normalize(query);
     return CHAPTERS.filter((chapter) => {
+      if (!matchesSelectedStage(chapter)) return false;
       if (filter !== 'all' && chapter.subject !== filter) return false;
       if (!term) return true;
       const haystack = normalize([
@@ -983,10 +1170,12 @@
   }
 
   function pickBalancedQuestions(subject, count) {
-    const pools = SUBJECT_KEYS.map((key) => shuffle(QUESTIONS.filter((question) => question.subject === key)));
+    const pools = SUBJECT_KEYS
+      .map((key) => shuffle(getStageQuestions(key)))
+      .filter((pool) => pool.length);
     const result = [];
     let cursor = 0;
-    while (result.length < count && pools.some((pool) => pool.length)) {
+    while (result.length < count && pools.length) {
       const pool = pools[cursor % pools.length];
       if (pool.length) result.push(pool.shift());
       cursor += 1;
@@ -995,10 +1184,8 @@
   }
 
   function startQuiz({ subject = 'all', chapter = null, count = null, wrong = false }) {
-    let pool = QUESTIONS.slice();
+    let pool = getStageQuestions(subject, chapter);
     if (wrong) pool = pool.filter((question) => state.storage.quiz.wrong.includes(question.id));
-    if (chapter) pool = pool.filter((question) => question.chapterId === chapter);
-    if (subject && subject !== 'all') pool = pool.filter((question) => question.subject === subject);
 
     if (!pool.length) {
       toast(wrong ? '错题本还是空的，先去做一组题吧' : '这一组暂时没有题目');
@@ -1031,10 +1218,69 @@
     return true;
   }
 
+  function questionType(question) {
+    return question && question.type ? question.type : 'single';
+  }
+
+  function letterFor(index) {
+    return String.fromCharCode(65 + index);
+  }
+
+  function normalizeFillAnswer(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/[，,。.、；;：:!！?？"'“”‘’（）()\[\]{}]/g, '')
+      .replace(/[−–—]/g, '-')
+      .replace(/＋/g, '+');
+  }
+
+  function correctAnswerText(question) {
+    if (questionType(question) === 'fill') {
+      const answers = Array.isArray(question.answers) ? question.answers : [question.answer];
+      return answers.filter((answer) => answer !== undefined && answer !== null).join(' / ');
+    }
+    if (questionType(question) === 'multiple') {
+      return (Array.isArray(question.answer) ? question.answer : []).map((index) => letterFor(index)).join('、');
+    }
+    return letterFor(question.answer);
+  }
+
+  function selectedAnswerText(question, selected) {
+    if (!hasAnswerSelection(question, selected)) return '—';
+    if (questionType(question) === 'fill') return String(selected);
+    if (questionType(question) === 'multiple') {
+      return [...selected].sort((a, b) => a - b).map((index) => letterFor(index)).join('、');
+    }
+    return letterFor(selected);
+  }
+
+  function hasAnswerSelection(question, selected) {
+    if (questionType(question) === 'fill') return String(selected === null || selected === undefined ? '' : selected).trim().length > 0;
+    if (questionType(question) === 'multiple') return Array.isArray(selected) && selected.length > 0;
+    return selected !== null && selected !== undefined;
+  }
+
+  function isSelectionCorrect(question, selected) {
+    if (questionType(question) === 'fill') {
+      const accepted = Array.isArray(question.answers) ? question.answers : [question.answer];
+      return accepted.some((answer) => normalizeFillAnswer(answer) === normalizeFillAnswer(selected));
+    }
+    if (questionType(question) === 'multiple') {
+      const given = [...new Set(Array.isArray(selected) ? selected : [])].sort((a, b) => a - b);
+      const expected = [...new Set(Array.isArray(question.answer) ? question.answer : [])].sort((a, b) => a - b);
+      return given.length === expected.length && given.every((value, index) => value === expected[index]);
+    }
+    return selected === question.answer;
+  }
+
   function renderPracticeStart() {
+    const stage = getSelectedStage();
     const accuracy = getAccuracy();
-    const wrongCount = state.storage.quiz.wrong.length;
-    const totalQuestions = QUESTIONS.length;
+    const wrongQuestions = getStageWrongQuestions();
+    const wrongCount = wrongQuestions.length;
+    const totalQuestions = getStageQuestions().length;
     return `
       <section class="page-head practice-head">
         <div class="container">
@@ -1044,7 +1290,7 @@
               <p class="kicker">PRACTICE</p>
               <h1 class="page-title">把“看过”，变成“会做”。</h1>
             </div>
-            <p class="page-lead">每道题都配了解析。做错不可怕，可怕的是没弄清楚错在哪。选一组，开始。</p>
+            <p class="page-lead">${stage ? `${stage.label}学段 · ` : ''}每道题都配了解析。做错不可怕，可怕的是没弄清楚错在哪。选一组，开始。</p>
           </div>
         </div>
       </section>
@@ -1054,20 +1300,20 @@
           <div class="practice-stat"><span>累计作答</span><strong>${state.storage.quiz.answered}</strong><small>道题</small></div>
           <div class="practice-stat"><span>正确率</span><strong>${accuracy === null ? '—' : `${accuracy}%`}</strong><small>${accuracy === null ? '还没有开始' : '按已作答统计'}</small></div>
           <div class="practice-stat"><span>错题本</span><strong>${wrongCount}</strong><small>道待回炉</small></div>
-          <div class="practice-stat"><span>题库</span><strong>${totalQuestions}</strong><small>道原创题</small></div>
+          <div class="practice-stat"><span>题库</span><strong>${totalQuestions}</strong><small>道题 · 含原创与真题</small></div>
         </div>
 
         <div class="mode-grid">
           <a class="mode-card mode-daily reveal" href="${routeHref('practice', { count: 6, start: 1 })}">
             <span class="mode-card-top">${icon('spark')}<span>DAILY MIX</span></span>
             <h2>今日一练</h2>
-            <p>三科各 2 题，用 10 分钟把今天的热身做完。</p>
+            <p>六科混合，用 10 分钟把今天的热身做完。</p>
             <span class="mode-card-meta">6 题 · 约 10 分钟 ${icon('arrowRight')}</span>
           </a>
           <a class="mode-card reveal" href="${routeHref('practice', { count: 10, start: 1 })}">
             <span class="mode-card-top">${icon('target')}<span>FULL MIX</span></span>
             <h2>综合挑战</h2>
-            <p>三科混合，难度有起伏，适合周末做一次完整检验。</p>
+            <p>六科混合，难度有起伏，适合周末做一次完整检验。</p>
             <span class="mode-card-meta">10 题 · 约 20 分钟 ${icon('arrowRight')}</span>
           </a>
           <a class="mode-card reveal ${wrongCount ? '' : 'is-disabled'}" href="${wrongCount ? routeHref('practice', { wrong: 1, start: 1 }) : '#/practice'}" ${wrongCount ? '' : 'aria-disabled="true" tabindex="-1"'}>
@@ -1081,11 +1327,64 @@
         <div class="subject-mode-section reveal">
           <div class="section-head">
             <div><p class="kicker">BY SUBJECT</p><h2 class="section-title">单科专项</h2></div>
-            <p class="section-desc">每个学科各 10 道原创题。随机抽 5 道，提交后立即看解析。</p>
+            <p class="section-desc">每个学科从当前学段题库中抽题。随机抽 5 道，提交后立即看解析。</p>
           </div>
           <div class="subject-mode-grid">
             ${SUBJECT_KEYS.map((key) => renderSubjectModeCard(key)).join('')}
           </div>
+        </div>
+
+        ${renderWrongBook()}
+      </section>
+    `;
+  }
+
+  function getWrongGroups() {
+    const wrong = getStageWrongQuestions();
+    const groups = [];
+    SUBJECT_ORDER.forEach((subjectKey) => {
+      getStageChapters(subjectKey).forEach((chapter) => {
+        const questions = wrong.filter((question) => question.chapterId === chapter.id);
+        if (questions.length) groups.push({ subjectKey, subject: SUBJECTS[subjectKey], chapter, questions });
+      });
+    });
+    return groups;
+  }
+
+  function renderWrongBook() {
+    const groups = getWrongGroups();
+    const wrongCount = groups.reduce((sum, group) => sum + group.questions.length, 0);
+    if (!wrongCount) return '';
+    const otherCount = Math.max(0, state.storage.quiz.wrong.length - wrongCount);
+    return `
+      <section class="wrong-book-section reveal" id="wrongBook">
+        <div class="section-head">
+          <div><p class="kicker">WRONG BOOK</p><h2 class="section-title">错题按单元收好。</h2></div>
+          <p class="section-desc">当前学段有 ${wrongCount} 道待回炉${otherCount ? `；其他学段还有 ${otherCount} 道，切换学段可查看` : ''}。展开单元，重练这一组；答对后自动移出。</p>
+        </div>
+        <div class="wrong-book-groups">
+          ${groups.map((group) => `
+            <details class="wrong-group">
+              <summary>
+                <span class="wrong-group-subject subject-${group.subjectKey}">${group.subject.name}</span>
+                <span class="wrong-group-title">${escapeHtml(group.chapter.title)}</span>
+                <small>${group.questions.length} 道</small>
+                ${icon('chevronDown')}
+              </summary>
+              <div class="wrong-group-body">
+                ${group.questions.map((question) => `
+                  <article class="wrong-question">
+                    <p class="wrong-question-stem">${question.stem}</p>
+                    <div class="wrong-question-meta">
+                      <span>${getQuestionKindLabel(question)}</span>
+                      <span>${escapeHtml(question.source || '')}</span>
+                    </div>
+                  </article>
+                `).join('')}
+                <a class="btn btn-ghost wrong-group-action" href="${routeHref('practice', { wrong: 1, chapter: group.chapter.id, start: 1 })}">${icon('rotate')} 重练本单元</a>
+              </div>
+            </details>
+          `).join('')}
         </div>
       </section>
     `;
@@ -1093,11 +1392,12 @@
 
   function renderSubjectModeCard(subjectKey) {
     const subject = SUBJECTS[subjectKey];
-    const count = QUESTIONS.filter((question) => question.subject === subjectKey).length;
+    const count = getStageQuestions(subjectKey).length;
+    const take = Math.min(5, count);
     return `
-      <a class="mode-card subject-mode-card subject-${subjectKey} reveal" href="${routeHref('practice', { subject: subjectKey, count: 5, start: 1 })}">
+      <a class="mode-card subject-mode-card subject-${subjectKey} reveal" href="${take ? routeHref('practice', { subject: subjectKey, count: take, start: 1 }) : '#/practice'}">
         <span class="mode-card-top">${icon(subjectKey)}<span>${subject.en}</span></span>
-        <h2>${subject.name} · 5 题</h2>
+        <h2>${subject.name} · ${take ? `${take} 题` : '暂无题'}</h2>
         <p>${subject.blurb}</p>
         <span class="mode-card-meta">从 ${count} 道${subject.name}题中抽取 ${icon('arrowRight')}</span>
       </a>
@@ -1110,8 +1410,14 @@
     const subject = SUBJECTS[question.subject];
     const selected = quiz.selected;
     const total = quiz.questions.length;
-    const correctIndex = question.answer;
+    const type = questionType(question);
     const isLast = quiz.index === total - 1;
+    const canSubmit = hasAnswerSelection(question, selected);
+    const selectedIndices = Array.isArray(selected) ? selected : [];
+    const kind = getQuestionKindLabel(question);
+    const hint = type === 'fill'
+      ? '写出答案后再提交'
+      : (type === 'multiple' ? '选出所有正确选项' : '选出你认为正确的选项');
 
     return `
       <section class="quiz-shell container">
@@ -1123,33 +1429,46 @@
         <article class="quiz-card subject-${question.subject}" data-question-id="${question.id}">
           <div class="quiz-meta">
             <span class="quiz-subject"><i></i>${subject.name} · ${question.tag}</span>
-            <span class="quiz-level">${question.level}</span>
+            <span class="quiz-meta-tags">
+              <span class="quiz-kind ${question.kind === 'exam' ? 'is-exam' : ''}">${kind}</span>
+              <span class="quiz-level">${question.level}</span>
+            </span>
           </div>
+          ${question.kind === 'exam' && question.source ? `<p class="quiz-source">${icon('shield')} ${escapeHtml(question.source)}</p>` : ''}
           <h1 class="quiz-stem">${question.stem}</h1>
-          <div class="quiz-options" role="group" aria-label="选项">
-            ${question.options.map((option, index) => {
-              const letter = String.fromCharCode(65 + index);
-              const isSelected = selected === index;
-              const isCorrect = index === correctIndex;
-              let className = 'option';
-              if (quiz.submitted && isCorrect) className += ' is-correct';
-              if (quiz.submitted && isSelected && !isCorrect) className += ' is-wrong';
-              if (!quiz.submitted && isSelected) className += ' is-selected';
-              return `
-                <button class="${className}" type="button" data-action="quiz-select" data-option="${index}" ${quiz.submitted ? 'disabled' : ''} aria-pressed="${isSelected}">
-                  <span class="option-letter">${letter}</span>
-                  <span class="option-text">${option}</span>
-                  <span class="option-mark">${quiz.submitted && isCorrect ? icon('check') : (quiz.submitted && isSelected && !isCorrect ? icon('close') : '')}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
+          ${type === 'fill' ? `
+            <label class="fill-answer" for="quizFillInput">
+              <span>你的答案</span>
+              <input id="quizFillInput" class="fill-input" type="text" data-quiz-fill value="${escapeHtml(typeof selected === 'string' ? selected : '')}" placeholder="输入答案" autocomplete="off" ${quiz.submitted ? 'disabled' : ''}>
+            </label>
+          ` : `
+            <div class="quiz-options" role="group" aria-label="${type === 'multiple' ? '多选选项' : '选项'}">
+              ${(question.options || []).map((option, index) => {
+                const letter = letterFor(index);
+                const isSelected = type === 'multiple' ? selectedIndices.includes(index) : selected === index;
+                const isCorrect = type === 'multiple'
+                  ? Array.isArray(question.answer) && question.answer.includes(index)
+                  : index === question.answer;
+                let className = 'option';
+                if (quiz.submitted && isCorrect) className += ' is-correct';
+                if (quiz.submitted && isSelected && !isCorrect) className += ' is-wrong';
+                if (!quiz.submitted && isSelected) className += ' is-selected';
+                return `
+                  <button class="${className}" type="button" data-action="quiz-select" data-option="${index}" ${quiz.submitted ? 'disabled' : ''} aria-pressed="${isSelected}">
+                    <span class="option-letter">${letter}</span>
+                    <span class="option-text">${option}</span>
+                    <span class="option-mark">${quiz.submitted && isCorrect ? icon('check') : (quiz.submitted && isSelected && !isCorrect ? icon('close') : '')}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `}
           ${quiz.submitted ? renderQuizFeedback(question, selected) : ''}
           <div class="quiz-actions">
             ${!quiz.submitted
-              ? `<button class="btn btn-primary btn-submit" type="button" data-action="quiz-submit" ${selected === null ? 'disabled' : ''}>提交答案 ${icon('arrowRight')}</button>`
+              ? `<button class="btn btn-primary btn-submit" type="button" data-action="quiz-submit" ${canSubmit ? '' : 'disabled'}>提交答案 ${icon('arrowRight')}</button>`
               : `<button class="btn btn-primary btn-submit" type="button" data-action="quiz-next">${isLast ? '查看结果' : '下一题'} ${icon('arrowRight')}</button>`}
-            <span class="quiz-hint">${!quiz.submitted ? '选出你认为正确的选项' : '看懂解析，再继续'}</span>
+            <span class="quiz-hint">${!quiz.submitted ? hint : '看懂解析，再继续'}</span>
           </div>
         </article>
       </section>
@@ -1157,13 +1476,13 @@
   }
 
   function renderQuizFeedback(question, selected) {
-    const correct = selected === question.answer;
-    const correctLetter = String.fromCharCode(65 + question.answer);
-    const selectedLetter = selected === null ? '—' : String.fromCharCode(65 + selected);
+    const correct = isSelectionCorrect(question, selected);
+    const selectedText = selectedAnswerText(question, selected);
+    const correctText = correctAnswerText(question);
     return `
       <div class="quiz-feedback ${correct ? 'is-correct' : 'is-wrong'}">
         <div class="feedback-title">${correct ? `${icon('check')} 回答正确` : `${icon('close')} 再想一步`}</div>
-        <p class="feedback-answer">你的答案：${selectedLetter}${correct ? '' : ` · 正确答案：${correctLetter}`}</p>
+        <p class="feedback-answer">你的答案：${escapeHtml(selectedText)}${correct ? '' : ` · 正确答案：${escapeHtml(correctText)}`}</p>
         <p class="feedback-explain">${question.explain}</p>
       </div>
     `;
@@ -1209,7 +1528,7 @@
               return `
                 <article class="wrong-item">
                   <div class="wrong-stem">${question.stem}</div>
-                  <div class="wrong-answer"><span>你的答案：${String.fromCharCode(65 + answer.selected)}</span><span class="is-correct">正确答案：${String.fromCharCode(65 + question.answer)}</span></div>
+                  <div class="wrong-answer"><span>你的答案：${escapeHtml(selectedAnswerText(question, answer.selected))}</span><span class="is-correct">正确答案：${escapeHtml(correctAnswerText(question))}</span></div>
                   <p>${question.explain}</p>
                 </article>
               `;
@@ -1222,20 +1541,28 @@
 
   function selectQuizOption(index) {
     if (!state.quiz || state.quiz.submitted) return;
-    if (!state.quiz.questions[state.quiz.index].options[index]) return;
-    state.quiz.selected = index;
+    const question = state.quiz.questions[state.quiz.index];
+    if (!question.options || !question.options[index]) return;
+    if (questionType(question) === 'multiple') {
+      const selected = Array.isArray(state.quiz.selected) ? state.quiz.selected : [];
+      state.quiz.selected = selected.includes(index)
+        ? selected.filter((item) => item !== index)
+        : [...selected, index].sort((a, b) => a - b);
+    } else if (questionType(question) !== 'fill') {
+      state.quiz.selected = index;
+    }
     render();
   }
 
   function submitQuizAnswer() {
     if (!state.quiz || state.quiz.submitted) return;
-    if (state.quiz.selected === null) {
-      toast('先选一个答案，再提交');
+    const question = state.quiz.questions[state.quiz.index];
+    if (!hasAnswerSelection(question, state.quiz.selected)) {
+      toast(questionType(question) === 'multiple' ? '先选出所有正确选项，再提交' : (questionType(question) === 'fill' ? '先写出答案，再提交' : '先选一个答案，再提交'));
       return;
     }
-    const question = state.quiz.questions[state.quiz.index];
     const selected = state.quiz.selected;
-    const correct = selected === question.answer;
+    const correct = isSelectionCorrect(question, selected);
     state.quiz.submitted = true;
     if (correct) {
       state.quiz.correct += 1;
@@ -1280,13 +1607,13 @@
     let deck = [];
     if (safeSubject === 'all') {
       SUBJECT_KEYS.forEach((key) => {
-        const pool = FLASHCARDS.filter((card) => card.subject === key);
+        const pool = getStageCards(key);
         const unknown = shuffle(pool.filter((card) => !state.storage.cardsKnown[card.id]));
         const known = shuffle(pool.filter((card) => state.storage.cardsKnown[card.id]));
-        deck.push(...[...unknown, ...known].slice(0, 3));
+        deck.push(...[...unknown, ...known].slice(0, 2));
       });
     } else {
-      const pool = FLASHCARDS.filter((card) => card.subject === safeSubject);
+      const pool = getStageCards(safeSubject);
       const unknown = shuffle(pool.filter((card) => !state.storage.cardsKnown[card.id]));
       const known = shuffle(pool.filter((card) => state.storage.cardsKnown[card.id]));
       deck = [...unknown, ...known].slice(0, 6);
@@ -1316,6 +1643,7 @@
     const card = deck.cards[deck.index];
     const subject = card ? SUBJECTS[card.subject] : null;
     const knownCount = getCardKnownCount(subjectParam === 'all' ? undefined : subjectParam);
+    const deckTotal = getStageCards(subjectParam === 'all' ? undefined : subjectParam).length;
 
     return `
       <section class="page-head cards-head">
@@ -1361,7 +1689,7 @@
             <button class="btn btn-ghost" type="button" data-action="card-again" ${deck.flipped ? '' : 'disabled'}>${icon('rotate')} 再记一遍</button>
             <button class="btn btn-primary" type="button" data-action="card-known" ${deck.flipped ? '' : 'disabled'}>我记住了 ${icon('check')}</button>
           </div>
-          <p class="cards-progress">本轮已记住 <strong>${deck.knownInRound}</strong> 张 · 全部卡片已掌握 ${knownCount} / ${FLASHCARDS.length}</p>
+          <p class="cards-progress">本轮已记住 <strong>${deck.knownInRound}</strong> 张 · 当前学段卡片已掌握 ${knownCount} / ${deckTotal}</p>
         </div>
         `}
       </section>
@@ -1369,7 +1697,7 @@
   }
 
   function renderCardsComplete(deck) {
-    const subjectLabel = deck.subject === 'all' ? '三科混合' : SUBJECTS[deck.subject].name;
+    const subjectLabel = deck.subject === 'all' ? '六科混合' : SUBJECTS[deck.subject].name;
     return `
       <div class="cards-complete reveal">
         <span class="complete-icon">${icon('spark')}</span>
@@ -1422,9 +1750,13 @@
   /* ───────────────────────────── 公式 ───────────────────────────── */
 
   function renderFormulas(params) {
+    const stage = getSelectedStage();
+    const availableSubjects = SUBJECT_KEYS.filter((key) => getStageFormulas(key).length);
     const subjectParam = params.get('subject') || 'all';
-    if (['all', ...SUBJECT_KEYS].includes(subjectParam)) {
+    if (subjectParam === 'all' || availableSubjects.includes(subjectParam)) {
       state.formulaSubject = subjectParam;
+    } else {
+      state.formulaSubject = 'all';
     }
     if (params.has('q')) {
       state.formulaQuery = params.get('q') || '';
@@ -1439,11 +1771,11 @@
               <p class="kicker">FORMULA SHEET</p>
               <h1 class="page-title">忘了就查，查完再用。</h1>
             </div>
-            <p class="page-lead">物化生常用公式与核心关系。每一个都配了一句适用条件，别只记样子，忘了边界就会用错。</p>
+            <p class="page-lead">${stage ? `${stage.label}学段 · ` : ''}物化生与数学常用公式、核心关系。每一条都配了适用条件，别只记样子，忘了边界就会用错。</p>
           </div>
           <div class="subject-chips" aria-label="按学科筛选">
             <a class="chip ${state.formulaSubject === 'all' ? 'is-active' : ''}" href="${routeHref('formulas', { subject: 'all' })}" aria-current="${state.formulaSubject === 'all' ? 'page' : 'false'}">全部</a>
-            ${SUBJECT_KEYS.map((key) => `<a class="chip ${state.formulaSubject === key ? 'is-active' : ''} subject-${key}" href="${routeHref('formulas', { subject: key })}" aria-current="${state.formulaSubject === key ? 'page' : 'false'}">${SUBJECTS[key].name}</a>`).join('')}
+            ${availableSubjects.map((key) => `<a class="chip ${state.formulaSubject === key ? 'is-active' : ''} subject-${key}" href="${routeHref('formulas', { subject: key })}" aria-current="${state.formulaSubject === key ? 'page' : 'false'}">${SUBJECTS[key].name}</a>`).join('')}
           </div>
         </div>
       </section>
@@ -1467,7 +1799,7 @@
 
   function getFilteredFormulas() {
     const term = normalize(state.formulaQuery);
-    return FORMULAS.filter((formula) => {
+    return getStageFormulas().filter((formula) => {
       if (state.formulaSubject !== 'all' && formula.subject !== state.formulaSubject) return false;
       if (!term) return true;
       const subject = SUBJECTS[formula.subject];
@@ -1535,18 +1867,21 @@
 
   function renderPlan() {
     const exam = getGaokaoInfo();
+    const stage = getSelectedStage();
+    const stageChapters = getStageChapters();
+    const wrongCount = getStageWrongQuestions().length;
     const phaseIndex = currentPhaseIndex();
     const accuracy = getAccuracy();
     const phases = [
       {
         index: '01', title: '基础重建', months: '8 月 — 1 月',
         desc: '别追进度，先把每个模块的“定义、条件、常用关系”写清楚。',
-        points: ['三科各 7 个模块，逐个过概念', '每个模块做 1 道典例，不急着刷套卷', '把卡住的点写进错题本'],
+        points: ['六科按当前学段逐个过模块', '每个模块做 1 道典例，不急着刷套卷', '把卡住的点写进错题本'],
       },
       {
         index: '02', title: '专题突破', months: '2 月 — 4 月',
         desc: '按题型和模型归类，把“见过”变成“认得出”。',
-        points: ['物理抓模型：受力、能量、电磁', '化学抓反应链：转化、条件、现象', '生物抓过程：调节、遗传、生态'],
+        points: ['物化生抓模型与过程：受力、平衡、调节、遗传', '数学抓条件转化：函数、数列、圆锥曲线', '语文抓文本依据，英语抓语法与写作任务'],
       },
       {
         index: '03', title: '套卷冲刺', months: '5 月 — 6 月 6 日',
@@ -1558,10 +1893,10 @@
       ['周一', '物理主攻', '45 min · 一个模块 + 2 道典例'],
       ['周二', '化学主攻', '40 min · 一个模块 + 5 道题'],
       ['周三', '生物主攻', '40 min · 一个模块 + 6 张卡'],
-      ['周四', '物理错题回炉', '30 min · 只回看错题动作'],
-      ['周五', '化学实验与计算', '30 min · 限时小练'],
-      ['周六', '生物专题 + 周复盘', '45 min · 一张思维导图'],
-      ['周日', '三科混合 + 空白', '60 min 左右，留时间补洞'],
+      ['周四', '数学主攻', '40 min · 一个专题 + 3 道题'],
+      ['周五', '语文主攻', '35 min · 一篇文言/诗歌 + 默写'],
+      ['周六', '英语主攻 + 周复盘', '45 min · 语法 + 一篇应用文/读后续写'],
+      ['周日', '六科混合 + 空白', '60 min 左右，留时间补洞'],
     ];
     return `
       <section class="page-head plan-head">
@@ -1572,7 +1907,7 @@
               <p class="kicker">THE LONG GAME</p>
               <h1 class="page-title">把复习，拆成一条能走完的路。</h1>
             </div>
-            <p class="page-lead">计划不是用来感动的，是用来校准的。大方向按阶段走，小节奏按星期走；根据自己的短板，随时调整。</p>
+            <p class="page-lead">${stage ? `${stage.label}学段 · ` : ''}计划不是用来感动的，是用来校准的。大方向按阶段走，小节奏按星期走；根据自己的短板，随时调整。</p>
           </div>
         </div>
       </section>
@@ -1610,16 +1945,16 @@
             <div class="week-grid">
               ${week.map(([day, focus, time]) => `<div class="day-row"><span class="day-name">${day}</span><strong class="day-focus">${focus}</strong><span class="day-time">${time}</span></div>`).join('')}
             </div>
-            <p class="week-note">语文、数学、英语按学校作业和当天状态穿插，每天留 20—30 分钟做轻量回顾。</p>
+            <p class="week-note">六科不必每天平均用力：当天主攻一科，语文、数学、英语用轻量任务保持手感，周末做一次回顾。</p>
           </div>
           <aside class="profile-card reveal">
             <p class="kicker">YOUR FILE</p>
             <h2>我的学习档案</h2>
             <div class="profile-stats">
-              <div><span>已掌握模块</span><strong>${getMasteredCount()}/${CHAPTERS.length}</strong></div>
+              <div><span>已掌握模块</span><strong>${getMasteredCount()}/${stageChapters.length}</strong></div>
               <div><span>累计作答</span><strong>${state.storage.quiz.answered}<small>题</small></strong></div>
               <div><span>正确率</span><strong>${accuracy === null ? '—' : `${accuracy}%`}</strong></div>
-              <div><span>错题待回炉</span><strong>${state.storage.quiz.wrong.length}<small>题</small></strong></div>
+              <div><span>错题待回炉</span><strong>${wrongCount}<small>题</small></strong></div>
             </div>
             <div class="profile-questions">
               <h3>每周复盘，只问三件事</h3>
@@ -1751,6 +2086,12 @@
       <div class="resource-note">
         <p>资料底座来自用户提供的《高中九科知识点》文件夹。完整资料库共有 9 个学科、36 份 PDF（2,480 页），其中还包含历史、地理、政治 3 科共 6 份资料；本站聚焦物化生组合所需的 6 科，整理其中 30 份、2,402 页。原始 PDF 不直接分发。当前页面只呈现重新编排后的知识卡、练习和公式；30 份聚焦文件里，《生物同步知识手册（高一）》有一份重复副本，因此实际为 29 份独立资料。</p>
       </div>
+      <div class="resource-note exam-reference">
+        <p><strong>内容与题目依据：</strong>知识模块依据普通高中课程标准（2017 年版 2020 年修订）、人教 A 版 / 统编版教材和用户提供的资料重新整理；高考真题逐题标注年份、卷别和学科。题目文本整理自以下公开题库，题目版权归原命题机构。</p>
+        <div class="exam-source-links">
+          ${(typeof EXAM_SOURCES !== 'undefined' ? EXAM_SOURCES : []).map((source) => `<a class="extra-source" href="${source.url}" target="_blank" rel="noopener">${escapeHtml(source.name)} · ${escapeHtml(source.license)}</a>`).join('')}
+        </div>
+      </div>
       <div class="resource-groups">
         ${subjectOrder.map((subjectKey) => {
           const list = RESOURCES.filter((resource) => resource.subject === subjectKey);
@@ -1784,7 +2125,7 @@
   function buildSearchResults(query) {
     const term = normalize(query);
     if (!term) return null;
-    const chapters = CHAPTERS.map((chapter) => {
+    const chapters = getStageChapters().map((chapter) => {
       const haystack = normalize([
         chapter.title, chapter.subtitle, chapter.tag, chapter.summary, chapter.keywords.join(' '),
         chapter.concepts.map((concept) => `${concept.t || ''} ${concept.d || ''}`).join(' '),
@@ -1796,7 +2137,7 @@
       return { chapter, score };
     }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 5);
 
-    const formulas = FORMULAS.map((formula) => {
+    const formulas = getStageFormulas().map((formula) => {
       const subject = SUBJECTS[formula.subject];
       const haystack = normalize(`${formula.group} ${formula.name} ${formula.expr} ${formula.note} ${subject.name}`);
       if (!haystack.includes(term)) return null;
@@ -1806,7 +2147,7 @@
       return { formula, score };
     }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 5);
 
-    const cards = FLASHCARDS.map((card) => {
+    const cards = getStageCards().map((card) => {
       const haystack = normalize(`${card.front} ${card.back}`);
       if (!haystack.includes(term)) return null;
       return card;
@@ -1828,9 +2169,9 @@
             ${['牛顿第二定律', '化学平衡', '光合作用', '遗传定律', '电磁感应', '动量守恒'].map((term) => `<button type="button" class="suggestion" data-search-suggest="${term}">${term}</button>`).join('')}
           </div>
           <div class="search-shortcuts">
-            <a class="shortcut" href="#/knowledge">${icon('book')}<span>知识库</span><small>21 个模块</small></a>
-            <a class="shortcut" href="#/practice">${icon('target')}<span>刷题</span><small>30 道原创题</small></a>
-            <a class="shortcut" href="#/formulas">${icon('sigma')}<span>公式速查</span><small>37 条公式</small></a>
+            <a class="shortcut" href="#/knowledge">${icon('book')}<span>知识库</span><small>${getStageChapters().length} 个模块</small></a>
+            <a class="shortcut" href="#/practice">${icon('target')}<span>刷题</span><small>${getStageQuestions().length} 道题</small></a>
+            <a class="shortcut" href="#/formulas">${icon('sigma')}<span>公式速查</span><small>${getStageFormulas().length} 条公式</small></a>
           </div>
         </div>
       `;
@@ -1906,7 +2247,7 @@
     if (!list) return;
     const visible = getVisibleChapters(state.knowledgeFilter, state.knowledgeQuery);
     list.innerHTML = renderKnowledgeList(state.knowledgeFilter, state.knowledgeQuery, state.knowledgeChapterContext);
-    if (count) count.textContent = `${visible.length} / ${CHAPTERS.length}`;
+    if (count) count.textContent = `${visible.length} / ${getStageChapters().length}`;
   }
 
   function filterFormulaList() {
@@ -1922,12 +2263,13 @@
 
   function toggleDailyTask(index) {
     const dateKey = todayKey();
+    const key = taskStorageKey(index);
     if (!state.storage.tasks[dateKey]) state.storage.tasks[dateKey] = {};
-    const current = Boolean(state.storage.tasks[dateKey][index]);
+    const current = Boolean(state.storage.tasks[dateKey][key]);
     if (current) {
-      delete state.storage.tasks[dateKey][index];
+      delete state.storage.tasks[dateKey][key];
     } else {
-      state.storage.tasks[dateKey][index] = true;
+      state.storage.tasks[dateKey][key] = true;
     }
     saveStorage();
     const tasks = getDailyRouteTasks();
@@ -1945,6 +2287,15 @@
         break;
       case 'close-search':
         closeSearch();
+        break;
+      case 'open-stage':
+        openStageGate();
+        break;
+      case 'close-stage':
+        closeStageGate();
+        break;
+      case 'select-stage':
+        chooseStage(button.dataset.stage);
         break;
       case 'scroll-to': {
         const target = document.getElementById(button.dataset.target);
@@ -2029,6 +2380,12 @@
       state.formulaQuery = target.value;
       filterFormulaList();
     }
+    if (target.matches('[data-quiz-fill]') && state.quiz && !state.quiz.submitted) {
+      state.quiz.selected = target.value;
+      const submitButton = document.querySelector('[data-action="quiz-submit"]');
+      const question = state.quiz.questions[state.quiz.index];
+      if (submitButton) submitButton.disabled = !hasAnswerSelection(question, state.quiz.selected);
+    }
   });
 
   document.addEventListener('keydown', (event) => {
@@ -2042,6 +2399,10 @@
       return;
     }
     if (event.key === 'Escape') {
+      if (state.stageGateOpen) {
+        closeStageGate();
+        return;
+      }
       if (state.searchOpen) {
         closeSearch();
         return;
@@ -2099,6 +2460,10 @@
     renderSiteNavigation();
     updateSearchResults();
     render();
+    updateStageUI();
+    if (!state.storage.stage) {
+      openStageGate({ mandatory: true });
+    }
   }
 
   if (document.readyState === 'loading') {

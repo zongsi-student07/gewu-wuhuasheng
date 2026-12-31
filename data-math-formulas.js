@@ -1,0 +1,47 @@
+/* 格物计划 · 数学公式补充（公式速查）
+ * 与 data-math.js 的 6 个数学模块配套，按人教 A 版必修/选择性必修常见内容整理。
+ */
+
+const MATH_FORMULAS = [
+  { id: 'fm-m1', subject: 'math', group: '集合与逻辑', name: '子集个数', expr: '含 n 个元素的集合有 2ⁿ 个子集、2ⁿ−1 个非空子集', note: '空集是任何集合的子集；判断子集时不要漏掉空集。' },
+  { id: 'fm-m2', subject: 'math', group: '集合与逻辑', name: '充分必要条件', expr: 'p⇒q：p 是 q 的充分条件，q 是 p 的必要条件', note: '先写成“若 p 则 q”，再看推出方向。' },
+  { id: 'fm-m3', subject: 'math', group: '不等式', name: '基本不等式', expr: 'a+b ≥ 2√(ab)，ab ≤ ((a+b)/2)²（a,b>0）', note: '一正、二定、三相等；等号成立条件不可漏。' },
+  { id: 'fm-m4', subject: 'math', group: '不等式', name: '绝对值三角不等式', expr: '||a|−|b|| ≤ |a±b| ≤ |a|+|b|', note: '等号成立的条件要结合向量共线或实数同号判断。' },
+  { id: 'fm-m5', subject: 'math', group: '函数', name: '奇偶性', expr: 'f(−x)=−f(x)（奇）；f(−x)=f(x)（偶）', note: '定义域必须关于原点对称。' },
+  { id: 'fm-m6', subject: 'math', group: '函数', name: '指数与对数互化', expr: 'aˣ=N ⇔ x=logₐN（a>0,a≠1,N>0）', note: '对数真数必须大于 0，底数大于 0 且不等于 1。' },
+  { id: 'fm-m7', subject: 'math', group: '三角函数', name: '同角三角函数关系', expr: 'sin²α+cos²α=1；tanα=sinα/cosα', note: '开方时按角所在象限判断符号。' },
+  { id: 'fm-m8', subject: 'math', group: '三角函数', name: '两角和差公式', expr: 'sin(α±β)=sinαcosβ±cosαsinβ；cos(α±β)=cosαcosβ∓sinαsinβ', note: '注意余弦公式中间的符号与角之间的符号相反。' },
+  { id: 'fm-m9', subject: 'math', group: '三角函数', name: '二倍角公式', expr: 'sin2α=2sinαcosα；cos2α=cos²α−sin²α=2cos²α−1=1−2sin²α', note: '选择哪一种 cos2α 形式，取决于题目给的是 sin 还是 cos。' },
+  { id: 'fm-m10', subject: 'math', group: '三角函数', name: '辅助角公式', expr: 'a sinx + b cosx = √(a²+b²) sin(x+φ)', note: 'tanφ=b/a；注意 φ 所在象限。' },
+  { id: 'fm-m11', subject: 'math', group: '解三角形', name: '正弦定理', expr: 'a/sinA=b/sinB=c/sinC=2R', note: 'R 为外接圆半径；边角互化时注意角的范围。' },
+  { id: 'fm-m12', subject: 'math', group: '解三角形', name: '余弦定理', expr: 'a²=b²+c²−2bc·cosA', note: '已知两边夹角或三边时优先用余弦定理。' },
+  { id: 'fm-m13', subject: 'math', group: '解三角形', name: '三角形面积', expr: 'S=½bc·sinA=abc/(4R)=pr', note: 'r 为内切圆半径，p 为半周长；注意使用条件。' },
+  { id: 'fm-m14', subject: 'math', group: '平面向量', name: '数量积与模', expr: 'a·b=|a||b|cosθ；|a|²=a·a', note: '数量积是数量不是向量；求夹角时范围是 [0,π]。' },
+  { id: 'fm-m15', subject: 'math', group: '平面向量', name: '坐标运算', expr: 'a=(x₁,y₁)，b=(x₂,y₂)：a·b=x₁x₂+y₁y₂；a∥b ⇔ x₁y₂=x₂y₁；a⊥b ⇔ x₁x₂+y₁y₂=0', note: '平行与垂直条件不要混用。' },
+  { id: 'fm-m16', subject: 'math', group: '复数', name: '复数运算', expr: 'i²=−1；(a+bi)(c+di)=(ac−bd)+(ad+bc)i', note: '复数相等要求实部和虚部分别相等。' },
+  { id: 'fm-m17', subject: 'math', group: '复数', name: '复数的模', expr: '|a+bi|=√(a²+b²)；|z|²=z·z̄', note: 'z̄=a−bi 为共轭复数。' },
+  { id: 'fm-m18', subject: 'math', group: '立体几何', name: '球的表面积与体积', expr: 'S=4πR²；V=4πR³/3', note: '外接球问题先找球心，R 是球半径。' },
+  { id: 'fm-m19', subject: 'math', group: '立体几何', name: '柱体与锥体体积', expr: 'V柱=Sh；V锥=⅓Sh', note: 'S 是底面积，h 是高；锥体体积不要漏 ⅓。' },
+  { id: 'fm-m20', subject: 'math', group: '立体几何', name: '空间向量求线面角', expr: 'sinθ=|a·n|/(|a||n|)', note: 'a 是直线方向向量，n 是平面法向量；线面角范围 [0,π/2]。' },
+  { id: 'fm-m21', subject: 'math', group: '解析几何', name: '两点间距离', expr: '|P₁P₂|=√((x₂−x₁)²+(y₂−y₁)²)', note: '三维空间再加 (z₂−z₁)² 项。' },
+  { id: 'fm-m22', subject: 'math', group: '解析几何', name: '点到直线距离', expr: 'd=|Ax₀+By₀+C|/√(A²+B²)', note: '直线必须先化一般式。' },
+  { id: 'fm-m23', subject: 'math', group: '解析几何', name: '圆的方程', expr: '(x−a)²+(y−b)²=r²', note: '圆心 (a,b)，半径 r；一般式要配方。' },
+  { id: 'fm-m24', subject: 'math', group: '解析几何', name: '椭圆', expr: 'x²/a²+y²/b²=1（a>b>0），c²=a²−b²，e=c/a', note: '离心率 0<e<1；焦点在分母较大的轴上。' },
+  { id: 'fm-m25', subject: 'math', group: '解析几何', name: '双曲线', expr: 'x²/a²−y²/b²=1，c²=a²+b²，e=c/a', note: '离心率 e>1；渐近线 y=±(b/a)x。' },
+  { id: 'fm-m26', subject: 'math', group: '解析几何', name: '抛物线', expr: 'y²=2px，焦点 (p/2,0)，准线 x=−p/2', note: '抛物线上的点到焦点距离等于到准线距离。' },
+  { id: 'fm-m27', subject: 'math', group: '解析几何', name: '弦长公式', expr: '|AB|=√(1+k²)·|x₁−x₂|', note: '联立后使用韦达定理；注意斜率不存在的情况。' },
+  { id: 'fm-m28', subject: 'math', group: '数列', name: '等差数列', expr: 'aₙ=a₁+(n−1)d；Sₙ=n(a₁+aₙ)/2=na₁+n(n−1)d/2', note: '公差 d 可正可负；下标和性质注意项数对应。' },
+  { id: 'fm-m29', subject: 'math', group: '数列', name: '等比数列', expr: 'aₙ=a₁qⁿ⁻¹；Sₙ=a₁(1−qⁿ)/(1−q)（q≠1）', note: '公比 q=1 时要单独讨论。' },
+  { id: 'fm-m30', subject: 'math', group: '数列', name: '通项与前 n 项和', expr: 'aₙ=Sₙ−Sₙ₋₁（n≥2）', note: 'n=1 要用 a₁=S₁ 单独验证。' },
+  { id: 'fm-m31', subject: 'math', group: '导数', name: '基本求导公式', expr: '(xⁿ)′=nxⁿ⁻¹；(eˣ)′=eˣ；(ln x)′=1/x；(sin x)′=cos x', note: '注意定义域和复合函数链式法则。' },
+  { id: 'fm-m32', subject: 'math', group: '导数', name: '切线方程', expr: 'y−f(x₀)=f′(x₀)(x−x₀)', note: '“在点 P 处”与“过点 P”的切线要区分。' },
+  { id: 'fm-m33', subject: 'math', group: '导数', name: '导数与单调性', expr: 'f′(x)>0（区间内）⇒ f(x) 单调递增；f′(x)<0 ⇒ 单调递减', note: '极值点还要检查导数是否变号。' },
+  { id: 'fm-m34', subject: 'math', group: '概率统计', name: '古典概型与条件概率', expr: 'P(A)=m/n；P(A|B)=P(AB)/P(B)', note: '古典概型要求有限、等可能；条件概率要缩小样本空间。' },
+  { id: 'fm-m35', subject: 'math', group: '概率统计', name: '离散型随机变量', expr: 'E(X)=Σxᵢpᵢ；D(X)=Σ(xᵢ−E(X))²pᵢ', note: '先检查分布列概率之和为 1。' },
+  { id: 'fm-m36', subject: 'math', group: '概率统计', name: '二项分布', expr: 'X~B(n,p)：E(X)=np，D(X)=np(1−p)', note: 'n 次独立重复试验，每次成功概率为 p。' },
+  { id: 'fm-m37', subject: 'math', group: '计数原理', name: '排列数', expr: 'Aₙᵐ=n!/(n−m)!', note: '排列有顺序；分类相加、分步相乘。' },
+  { id: 'fm-m38', subject: 'math', group: '计数原理', name: '组合数', expr: 'Cₙᵐ=n!/[m!(n−m)!]=Cₙⁿ⁻ᵐ', note: '组合不考虑顺序；注意重复计数。' },
+  { id: 'fm-m39', subject: 'math', group: '计数原理', name: '二项式定理', expr: '(a+b)ⁿ=Σ Cₙᵏ aⁿ⁻ᵏ bᵏ', note: '注意二项式系数与项的系数的区别。' },
+];
+
+FORMULAS.push(...MATH_FORMULAS);

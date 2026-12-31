@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>格物计划｜物化生 · 高考理科学习台</title>
-  <meta name="description" content="格物计划：为选择「物化生」的高中生准备的学习台。21 个核心模块、原创练习、公式速查、回忆卡和复习计划，把物理、化学、生物整理成今天就能用的复习路径。">
+  <title>格物计划｜物化生 + 语数英 · 高考学习台</title>
+  <meta name="description" content="格物计划：为选择「物化生」的高中生准备的六科学习台。可按高一、高二、高三切换学段，六科知识库、章节对应练习、错题按单元整理、回忆卡、公式速查和复习计划。">
   <meta name="theme-color" content="#e9f5ff">
   <meta name="color-scheme" content="light">
   <meta name="author" content="格物计划">
@@ -15,7 +15,7 @@
   <meta property="og:locale" content="zh_CN">
   <meta property="og:site_name" content="格物计划">
   <meta property="og:title" content="格物计划｜把物化生，学成你的底气。">
-  <meta property="og:description" content="21 个核心模块、30 道原创练习、42 张回忆卡。为选择物化生的高中生准备的理科学习台。">
+  <meta property="og:description" content="高一、高二、高三学段选择，物化生 + 语数英六科知识库、章节练习、错题按单元整理、回忆卡与公式速查。">
   <meta property="og:url" content="https://zongsi-student07.github.io/gewu-wuhuasheng/">
   <meta property="og:image" content="https://zongsi-student07.github.io/gewu-wuhuasheng/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -23,7 +23,7 @@
   <meta property="og:image:alt" content="格物计划：把物化生，学成你的底气。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="格物计划｜把物化生，学成你的底气。">
-  <meta name="twitter:description" content="21 个核心模块、30 道原创练习、42 张回忆卡。为选择物化生的高中生准备的理科学习台。">
+  <meta name="twitter:description" content="高一、高二、高三学段选择，物化生 + 语数英六科知识库、章节练习、错题按单元整理、回忆卡与公式速查。">
   <meta name="twitter:image" content="https://zongsi-student07.github.io/gewu-wuhuasheng/assets/og.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="glass.css">
@@ -34,7 +34,7 @@
     "name": "格物计划",
     "alternateName": "GEWU PROJECT",
     "url": "https://zongsi-student07.github.io/gewu-wuhuasheng/",
-    "description": "为选择物化生的高中生准备的高考理科学习台：知识库、原创练习、回忆卡、公式速查与复习计划。",
+    "description": "为选择物化生的高中生准备的六科高考学习台：学段选择、知识库、章节对应练习、错题按单元、回忆卡、公式速查与复习计划。",
     "inLanguage": "zh-CN"
   }
   </script>
@@ -60,13 +60,18 @@
         </span>
         <span class="brand-copy">
           <span class="brand-name">格物计划</span>
-          <span class="brand-sub">物化生 · 高考学习台</span>
+          <span class="brand-sub">物化生 + 语数英 · 高考学习台</span>
         </span>
       </a>
 
       <nav class="main-nav" id="mainNav" aria-label="主导航"></nav>
 
       <div class="header-actions">
+        <button class="stage-switch" id="stageSwitch" type="button" data-action="open-stage" aria-haspopup="dialog" aria-controls="stageGate" aria-expanded="false">
+          <span class="stage-switch-label">学段</span>
+          <strong id="headerStageLabel">未选择</strong>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
         <button class="header-icon-btn" type="button" data-action="open-search" aria-label="全站搜索" aria-haspopup="dialog" aria-controls="searchLayer" aria-expanded="false">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
           <span class="search-btn-label">搜索</span>
@@ -102,7 +107,7 @@
             </span>
           </a>
           <p class="footer-quote">把物化生，<br>学成你的底气。</p>
-          <p class="footer-desc">一间给选择物化生的高中生的线上自习室。把资料里的知识，重新整理成能读懂、能练习、能复习的路径。</p>
+          <p class="footer-desc">一间给选择物化生的高中生准备的六科线上自习室。把资料里的知识，重新整理成能读懂、能练习、能复习的路径。</p>
         </div>
         <div class="footer-col footer-nav-col">
           <h3>导航</h3>
@@ -110,10 +115,8 @@
         </div>
         <div class="footer-col footer-about">
           <h3>关于内容</h3>
-          <p>内容基于在线资料重新编排，聚焦物化生组合所需的 6 科，仅作学习参考，非官方发布。题目为原创演练题，不是高考真题。</p>
+          <p>内容基于用户提供的《高中九科知识点》及公开高考真题、课程标准和教材整理，聚焦物化生组合所需的 6 科，仅作学习参考，非官方发布。练习题分为原创演练与高考真题，真题均标注出处。</p>
           <p>请以当年考试说明、本校教材和老师要求为准。</p>
-          <p>原创作者:霜序</p>
-          <p>联系邮箱:105633074@qq.com</p>
           <p class="footer-inline-links"><a href="#/extras?tab=resources">资料底座</a><span>·</span><a href="https://github.com/zongsi-student07/gewu-wuhuasheng" target="_blank" rel="noopener">GitHub 仓库</a></p>
         </div>
       </div>
@@ -124,6 +127,44 @@
       </div>
     </div>
   </footer>
+
+  <div class="stage-gate" id="stageGate" hidden aria-hidden="true">
+    <div class="stage-gate-scrim" data-action="close-stage"></div>
+    <section class="stage-gate-panel" role="dialog" aria-modal="true" aria-labelledby="stageGateTitle">
+      <div class="stage-gate-top">
+        <span class="stage-gate-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#fff" fill-opacity=".52" stroke="#fff" stroke-width="1.1"/><circle cx="14" cy="14.5" r="6.2" fill="#2f6bff"/><circle cx="25.5" cy="13.8" r="6.2" fill="#ff7848"/><circle cx="20" cy="25.5" r="6.2" fill="#10b98a"/><circle cx="20" cy="20.2" r="2.3" fill="#d8ff63"/></svg>
+        </span>
+        <button class="stage-gate-close" type="button" data-action="close-stage" aria-label="关闭学段选择">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="kicker">CHOOSE YOUR GRADE</p>
+      <h2 id="stageGateTitle">先选一个学段，再开始。</h2>
+      <p class="stage-gate-desc">选定后，知识库、刷题、回忆卡、公式和错题本都会按你的学段显示。第一次选择会保存下来，之后可以在页面顶部随时切换。</p>
+      <div class="stage-options" role="group" aria-label="选择学段">
+        <button class="stage-option" type="button" data-action="select-stage" data-stage="g1">
+          <span class="stage-option-index">01</span>
+          <strong class="stage-option-title">高一</strong>
+          <span class="stage-option-desc">先建地基 · 当前显示高一内容</span>
+          <small>集合、函数、力学基础、物质结构与细胞基础</small>
+        </button>
+        <button class="stage-option" type="button" data-action="select-stage" data-stage="g2">
+          <span class="stage-option-index">02</span>
+          <strong class="stage-option-title">高二</strong>
+          <span class="stage-option-desc">同步推进 · 包含高一内容</span>
+          <small>导数、数列、解析几何、电化学、稳态与调节</small>
+        </button>
+        <button class="stage-option" type="button" data-action="select-stage" data-stage="g3">
+          <span class="stage-option-index">03</span>
+          <strong class="stage-option-title">高三</strong>
+          <span class="stage-option-desc">全量复习 · 综合冲刺</span>
+          <small>六科全部内容、高考真题与全量错题</small>
+        </button>
+      </div>
+      <p class="stage-gate-tip">学段只影响你看到的内容，不会删除已有学习记录。选择保存在本机浏览器。</p>
+    </section>
+  </div>
 
   <div class="search-layer" id="searchLayer" hidden aria-hidden="true">
     <div class="search-scrim" data-action="close-search"></div>
@@ -156,6 +197,13 @@
   <script src="data-chapters.js"></script>
   <script src="data-practice.js"></script>
   <script src="data-reference.js"></script>
+  <script src="data-math.js"></script>
+  <script src="data-chinese.js"></script>
+  <script src="data-english.js"></script>
+  <script src="data-math-formulas.js"></script>
+  <script src="data-new-practice.js"></script>
+  <script src="data-exam.js"></script>
+  <script src="data-stage-map.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
