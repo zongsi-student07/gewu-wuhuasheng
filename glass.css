@@ -209,10 +209,12 @@ body::after {
 .brand-name {
   font-family: var(--serif);
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .stage-switch {
   height: 40px;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2386,6 +2388,12 @@ body.stage-open {
   .stage-option small {
     margin-top: 10px;
     padding-top: 0;
+  }
+}
+
+@media (max-width: 340px) {
+  .header-cta {
+    display: none;
   }
 }
 
