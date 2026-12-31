@@ -2711,6 +2711,100 @@ body.stage-open {
   scroll-margin-top: 130px;
 }
 
+.quiz-material {
+  max-height: 42vh;
+  overflow-y: auto;
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.3);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+}
+
+.grammar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.grammar-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86);
+}
+
+.grammar-field > span {
+  width: 23px;
+  flex: none;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.grammar-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+.grammar-field input::placeholder {
+  color: var(--faint);
+}
+
+.wrong-material {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.wrong-material summary {
+  cursor: pointer;
+  color: var(--sc-deep, var(--ink-soft));
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.wrong-material p {
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 9px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.38);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 520px) {
+  .grammar-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quiz-material {
+    max-height: 34vh;
+    padding: 13px 14px;
+  }
+}
+
 .gushi-reader-head {
   padding-bottom: 6px;
 }

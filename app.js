@@ -1466,6 +1466,9 @@
   }
 
   function correctAnswerText(question) {
+    if (questionType(question) === 'grammar') {
+      return (question.blanks || []).map((blank) => `${blank.n} ${blank.answers[0]}`).join('；');
+    }
     if (questionType(question) === 'fill') {
       const answers = Array.isArray(question.answers) ? question.answers : [question.answer];
       return answers.filter((answer) => answer !== undefined && answer !== null).join(' / ');
@@ -1478,6 +1481,10 @@
 
   function selectedAnswerText(question, selected) {
     if (!hasAnswerSelection(question, selected)) return '—';
+    if (questionType(question) === 'grammar') {
+      const values = Array.isArray(selected) ? selected : [];
+      return (question.blanks || []).map((blank, index) => `${blank.n} ${values[index] || '—'}`).join('；');
+    }
     if (questionType(question) === 'fill') return String(selected);
     if (questionType(question) === 'multiple') {
       return [...selected].sort((a, b) => a - b).map((index) => letterFor(index)).join('、');
@@ -1486,12 +1493,19 @@
   }
 
   function hasAnswerSelection(question, selected) {
+    if (questionType(question) === 'grammar') {
+      return Array.isArray(selected) && (question.blanks || []).every((blank, index) => String(selected[index] === null || selected[index] === undefined ? '' : selected[index]).trim().length > 0);
+    }
     if (questionType(question) === 'fill') return String(selected === null || selected === undefined ? '' : selected).trim().length > 0;
     if (questionType(question) === 'multiple') return Array.isArray(selected) && selected.length > 0;
     return selected !== null && selected !== undefined;
   }
 
   function isSelectionCorrect(question, selected) {
+    if (questionType(question) === 'grammar') {
+      const values = Array.isArray(selected) ? selected : [];
+      return (question.blanks || []).every((blank, index) => blank.answers.some((answer) => normalizeFillAnswer(answer) === normalizeFillAnswer(values[index])));
+    }
     if (questionType(question) === 'fill') {
       const accepted = Array.isArray(question.answers) ? question.answers : [question.answer];
       return accepted.some((answer) => normalizeFillAnswer(answer) === normalizeFillAnswer(selected));
@@ -1604,6 +1618,7 @@
                 ${group.questions.map((question) => `
                   <article class="wrong-question">
                     <p class="wrong-question-stem">${question.stem}</p>
+                    ${question.material ? `<details class="wrong-material"><summary>查看材料</summary><p>${escapeHtml(question.material)}</p></details>` : ''}
                     <div class="wrong-question-meta">
                       <span>${getQuestionKindLabel(question)}</span>
                       <span>${escapeHtml(question.source || '')}</span>
@@ -1642,11 +1657,12 @@
     const type = questionType(question);
     const isLast = quiz.index === total - 1;
     const canSubmit = hasAnswerSelection(question, selected);
+    const selectedList = Array.isArray(selected) ? selected : [];
     const selectedIndices = Array.isArray(selected) ? selected : [];
     const kind = getQuestionKindLabel(question);
-    const hint = type === 'fill'
-      ? '写出答案后再提交'
-      : (type === 'multiple' ? '选出所有正确选项' : '选出你认为正确的选项');
+    const hint = type === 'grammar'
+      ? '填完全部空格后再提交'
+      : (type === 'fill' ? '写出答案后再提交' : (type === 'multiple' ? '选出所有正确选项' : '选出你认为正确的选项'));
 
     return `
       <section class="quiz-shell container">
@@ -1665,7 +1681,17 @@
           </div>
           ${question.kind === 'exam' && question.source ? `<p class="quiz-source">${icon('shield')} ${escapeHtml(question.source)}</p>` : ''}
           <h1 class="quiz-stem">${question.stem}</h1>
-          ${type === 'fill' ? `
+          ${question.material ? `<div class="quiz-material" tabindex="0" aria-label="阅读材料">${escapeHtml(question.material)}</div>` : ''}
+          ${type === 'grammar' ? `
+            <div class="grammar-grid" role="group" aria-label="语法填空">
+              ${(question.blanks || []).map((blank, index) => `
+                <label class="grammar-field" for="quizGrammar${index}">
+                  <span>${escapeHtml(blank.n)}</span>
+                  <input id="quizGrammar${index}" type="text" data-quiz-blank="${index}" value="${escapeHtml(selectedList[index] || '')}" placeholder="第 ${escapeHtml(blank.n)} 空" autocomplete="off" ${quiz.submitted ? 'disabled' : ''}>
+                </label>
+              `).join('')}
+            </div>
+          ` : type === 'fill' ? `
             <label class="fill-answer" for="quizFillInput">
               <span>你的答案</span>
               <input id="quizFillInput" class="fill-input" type="text" data-quiz-fill value="${escapeHtml(typeof selected === 'string' ? selected : '')}" placeholder="输入答案" autocomplete="off" ${quiz.submitted ? 'disabled' : ''}>
@@ -1760,6 +1786,7 @@
               return `
                 <article class="wrong-item">
                   <div class="wrong-stem">${question.stem}</div>
+                  ${question.material ? `<details class="wrong-material"><summary>查看材料</summary><p>${escapeHtml(question.material)}</p></details>` : ''}
                   <div class="wrong-answer"><span>你的答案：${escapeHtml(selectedAnswerText(question, answer.selected))}</span><span class="is-correct">正确答案：${escapeHtml(correctAnswerText(question))}</span></div>
                   <p>${question.explain}</p>
                 </article>
@@ -2655,6 +2682,13 @@
       state.quiz.selected = target.value;
       const submitButton = document.querySelector('[data-action="quiz-submit"]');
       const question = state.quiz.questions[state.quiz.index];
+      if (submitButton) submitButton.disabled = !hasAnswerSelection(question, state.quiz.selected);
+    }
+    if (target.matches('[data-quiz-blank]') && state.quiz && !state.quiz.submitted) {
+      const question = state.quiz.questions[state.quiz.index];
+      if (!Array.isArray(state.quiz.selected)) state.quiz.selected = [];
+      state.quiz.selected[Number(target.dataset.quizBlank)] = target.value;
+      const submitButton = document.querySelector('[data-action="quiz-submit"]');
       if (submitButton) submitButton.disabled = !hasAnswerSelection(question, state.quiz.selected);
     }
   });
